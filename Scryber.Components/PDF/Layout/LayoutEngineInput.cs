@@ -18,7 +18,7 @@ public class LayoutEngineInput : LayoutEngineFormField
         this.ShouldAddXObject = false; //We will do this for the actual text
     }
 
-    override protected void DoLayoutComponent()
+    protected override void DoLayoutComponent()
     {
         var size = this.CalculateInputSize();
         this.FullStyle.Size.Width = size.Width;
@@ -218,7 +218,7 @@ public class LayoutEngineInput : LayoutEngineFormField
         var chars = string.Empty;
         var restore = false;
 
-        var literal = null as TextLiteral;// text as TextLiteral;
+        var literal = text as TextLiteral;
         if (null != literal)
         {
             chars = literal.Text;
