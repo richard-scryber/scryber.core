@@ -22,6 +22,7 @@ using System.Linq;
 using System.Text;
 using Scryber.Components;
 using Scryber.Drawing;
+using Scryber.PDF.Native;
 
 namespace Scryber.PDF.Layout
 {
@@ -128,6 +129,12 @@ namespace Scryber.PDF.Layout
             //yoffset += this.PositionOptions.Margins.Top;
 
             base.DoPushComponentLayout(context, pageIndex, xoffset, yoffset);
+        }
+
+        protected override PDFObjectRef DoOutputToPDF(PDFRenderContext context, PDFWriter writer)
+        {
+            var oref = base.DoOutputToPDF(context, writer);
+            return oref;
         }
 
         protected override bool DoClose(ref string msg)

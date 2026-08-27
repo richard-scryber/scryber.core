@@ -59,7 +59,7 @@ namespace Scryber.Html.Components
         {
             var style = base.GetBaseStyle();
             style.Position.DisplayMode = DisplayMode.InlineBlock;
-            style.Position.VAlign = VerticalAlignment.Bottom;
+            style.Position.VAlign = VerticalAlignment.Baseline;
             
             if (this.FieldType == FormInputFieldType.Button)
             {

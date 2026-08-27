@@ -6,6 +6,7 @@ using Scryber.PDF.Resources;
 using Scryber.PDF.Graphics;
 using Scryber.Drawing;
 using Scryber.Components;
+using Scryber.PDF.Layout;
 
 namespace Scryber.PDF
 {
@@ -84,6 +85,8 @@ namespace Scryber.PDF
 
             this.Location = context.Offset;
             
+            
+            
             //render the On state and record sizes.
             
             var prevXclude = xObjectOn.ChildContainer.ExcludeFromOutput;
@@ -105,7 +108,11 @@ namespace Scryber.PDF
                         Size.Height = sz.Height;
                 }
                 this.Location = new Point(xObjectOn.Location.X, xObjectOn.Location.Y);
-                
+                this.Location.X += xObjectOn.OffsetX;
+                this.Location.Y += xObjectOn.OffsetY;
+                var parentOffset = this.GetParentAligmentOffset(xObjectOn, this.Style);
+                this.Location.X += parentOffset.Width;
+                this.Location.Y += parentOffset.Height;
                 
 
                 if (xObjectOn.ClipRect.HasValue)
@@ -115,6 +122,8 @@ namespace Scryber.PDF
                     this.Size.Width = xObjectOn.ClipRect.Value.Width;
                     this.Size.Height = xObjectOn.ClipRect.Value.Height;
                 }
+                
+                
             }
             
             

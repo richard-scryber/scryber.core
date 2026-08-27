@@ -9,6 +9,7 @@ using Scryber.Drawing;
 using Scryber.PDF.Layout;
 using Scryber.PDF.Graphics;
 using Scryber.Components;
+using Scryber.Styles;
 
 namespace Scryber.PDF
 {
@@ -93,6 +94,45 @@ namespace Scryber.PDF
             this._states = new Dictionary<FormFieldAppearanceState, Layout.PDFLayoutXObjectRun>();
             this.DefaultValue = defaultValue;
             this.NeedsAppearances = (options & FormFieldOptions.Pushbutton) != FormFieldOptions.Pushbutton;
+        }
+
+        /// <summary>
+        /// Looks at the current position type.
+        /// If inline-block looks up the hierarchy for the parent inline block and uses this YOffset as the offset.
+        /// This is set from the line alignment, but xObject doesn't receive it, as it is positioned.
+        /// </summary>
+        /// <param name="xObj"></param>
+        /// <returns></returns>
+        protected virtual Size GetParentAligmentOffset(PDFLayoutXObjectRun xObj, Style xObjStyle)
+        {
+            Size parentSize = Size.Empty;
+            if (xObj.PositionOptions.DisplayMode == DisplayMode.InlineBlock)
+            {
+                var posRegion = xObj.Parent.Parent as PDFLayoutPositionedRegion;
+                if (posRegion != null && posRegion.AssociatedRun != null)
+                    parentSize = new Size(0, posRegion.AssociatedRun.OffsetY);
+            }
+            if (xObj.PositionOptions.PositionMode == PositionMode.Relative)
+            {
+                var w = Unit.Zero;
+                var h = Unit.Zero;
+                StyleValue<Unit> unit;
+
+                if (xObjStyle.TryGetValue(StyleKeys.PositionRightKey, out unit))
+                    w+= 0 - unit.Value(xObjStyle);
+                //else if(xObjStyle.TryGetValue(StyleKeys.PositionXKey, out unit))
+                //    w = unit.Value(xObjStyle);
+                
+                if(xObjStyle.TryGetValue(StyleKeys.PositionBottomKey, out unit))
+                    h = 0 - unit.Value(xObjStyle);
+                else if(xObjStyle.TryGetValue(StyleKeys.PositionYKey, out unit))
+                    h = unit.Value(xObjStyle);
+                
+                parentSize.Width += w;
+                parentSize.Height += h;
+            }
+
+            return parentSize;
         }
 
         /// <summary>

@@ -447,8 +447,8 @@ namespace Scryber.PDF.Layout
                     if (blockRun.PositionOptions.VAlign.HasValue)
                         valign = blockRun.PositionOptions.VAlign.Value;
 
-                    //pick the first vertical alignment for the line.
-                    if (!blockRun.PositionOptions.VAlign.HasValue ||
+                    //only take baseline into account if we are baseline aligned (inline block default)).
+                    if (blockRun.PositionOptions.VAlign.HasValue == false ||
                         blockRun.PositionOptions.VAlign.Value == VerticalAlignment.Baseline)
                     {
                         itemH = blockRun.Height + maxDescender;
@@ -458,6 +458,7 @@ namespace Scryber.PDF.Layout
                         
                         maxBaselineComponent = Unit.Max(maxBaselineComponent, blockRun.Height);
                     }
+                    //otherwise just check the height.
                     else if (rect.Height > maxHeight)
                     {
                         maxHeight = rect.Height;
@@ -673,7 +674,7 @@ namespace Scryber.PDF.Layout
             
             foreach (var run in this.Runs)
             {
-
+                ;
                 if (run is PDFTextRunBegin begin)
                 {
                     if (explicitAlign.HasValue)

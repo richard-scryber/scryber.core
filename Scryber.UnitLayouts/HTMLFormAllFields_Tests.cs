@@ -172,5 +172,23 @@ namespace Scryber.UnitLayouts
             // No signature field anywhere in this form.
             Assert.IsFalse(acroForm.ContainsKey((PDFName)"SigFlags"));
         }
+
+        private const string CheckBoxTemplatePath = "Content/HTML/Forms/CheckboxAlignmentTypes.html";
+
+        /// <summary>
+        /// Tests the vertical alignment of the checkboxes (and radios) with various line sizes.
+        /// </summary>
+        [TestCategory(TestCategory)]
+        [TestMethod]
+        public void CheckBox_VerticalAlignment_Test()
+        {
+            var template = DocStreams.AssertGetTemplatePath(CheckBoxTemplatePath);
+            var doc = Document.ParseHtmlDocument(template);
+
+            using var stream = DocStreams.GetOutputStream("HTMLForm_CheckboxAlignmentTypes.pdf");
+            //doc.RenderOptions.Compression = OutputCompressionType.None;
+            doc.SaveAsPDF(stream);
+            stream.Flush();
+        }
     }
 }
