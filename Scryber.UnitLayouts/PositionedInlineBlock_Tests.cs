@@ -1359,9 +1359,13 @@ namespace Scryber.UnitLayouts
             Assert.IsNotNull(line);
             
             //The inline block should now
-            // text begin, chars, text end, inline positioned block , whitespace begin, whitespace chars, whitespace end, inline start, text start, chars, new line = 11
+            // text begin, chars, text end, inline positioned block , whitespace begin, whitespace chars, whitespace end, inline start, text start, new line = 10
+            //'After' (at 30pt) does not fit on the first line: with full glyph widths, as a browser measures them, the
+            //line would be 496.8pt in 495.3pt. It only fitted while 'Before' was measured 1.5pt short (the first glyph's
+            //left side bearing, no longer taken off in OpenType 9.11.1). In Chrome the inline block is content-box,
+            //so wider again, and 'After' wraps there too.
            
-            Assert.AreEqual(11, line.Runs.Count);
+            Assert.AreEqual(10, line.Runs.Count);
 
             var chars = line.Runs[1];
             Assert.IsNotNull(chars);
@@ -1410,7 +1414,7 @@ namespace Scryber.UnitLayouts
             
             var chars2 = line.Runs[1] as PDFTextRunCharacter;
             Assert.IsNotNull(chars2);
-            Assert.AreEqual("the inline block, flowing onto a new", chars2.Characters);
+            Assert.AreEqual("After the inline block, flowing onto a", chars2.Characters);
 
             
             var comp = posReg.Owner as Component;
