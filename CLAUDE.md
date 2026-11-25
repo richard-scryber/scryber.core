@@ -379,14 +379,15 @@ Functions are organized into 8 categories:
 - `ifError(expression, fallbackValue)` - Error handling with fallback
 - `in(value, collection)` - Membership test
 
-**Collection Functions** (13 functions):
+**Collection Functions** (14 functions):
 - `count(collection)` - Count items
 - `countOf(collection, condition)` - Count the items matching a condition
 - `sum(collection)` - Sum values
 - `sumOf(collection, .property)` - Sum property values
 - `min(collection)`, `max(collection)` - Find extremes
 - `minOf(collection, .property)`, `maxOf(collection, .property)` - Property extremes
-- `collect(collection, .property)` - Extract property array
+- `eachOf(collection, .property)` - Extract a property from each item into a list: `join(eachOf(model.items, .name), ', ')`
+- `collect(value, value, ...)` - Merge lists and single values into one list: `collect(model.a, model.b)`. It does **not** extract a property - `collect(model.items, .price)` is an error; use `eachOf` for that
 - `selectWhere(collection, condition)` - Filter collection
 - `firstWhere(collection, condition)` - Find first match
 - `sortBy(collection, .property)` - Sort ascending
@@ -409,7 +410,9 @@ The second parameter is evaluated once per item, with the item as the current co
 
 A bare property name is also accepted and is read as a **truthiness test**, not an equality test: `countOf(model.users, .verified)` and `countOf(model.users, 'verified')` both count the users whose `verified` property is set and not `false`. That shorthand accepts a path too (`.address.city`, `'address.city'`).
 
-For the functions that read a value rather than test one - `sumOf`, `minOf`, `maxOf`, `collect`, `sortBy`, `averageOf` - the second parameter is the property itself, in dot notation: `sumOf(model.items, .price)`.
+For the functions that read a value rather than test one - `sumOf`, `minOf`, `maxOf`, `eachOf`, `sortBy`, `averageOf` - the second parameter is the property itself, in dot notation: `sumOf(model.items, .price)`. A quoted name works the same (`sumOf(model.items, 'price')`), and so does a whole expression evaluated per item: `sumOf(model.items, .qty * .price)`.
+
+`sum()`, `min()`, `max()` and `average()` take a list of plain values only. `sum(model.items, .price)` does not total the property - it is a binding error. Use `sumOf(model.items, .price)`, or `sum(eachOf(model.items, .price))`.
 
 **Statistical Functions** (5 functions):
 - `average(collection)`, `averageOf(collection, .property)` - Arithmetic mean
@@ -457,7 +460,7 @@ For the functions that read a value rather than test one - `sumOf`, `minOf`, `ma
 <p>{{format(date(model.reportDate), 'MMMM dd, yyyy')}}</p>  <!-- Works! -->
 ```
 
-The `date()` function parses the ISO 8601 date string into a DateTime object that `format()` can work with. This applies to all date operations:
+The `date()` function parses the ISO 8601 date string into a DateTime object that `format()` can work with. `format()` is the one that needs it, because it cannot tell that a string is a date. The date functions (`addDays()`, `daysBetween()`, `yearOf()` and the rest) convert a date string themselves, so `date()` is optional there - but it does no harm, and writing it everywhere keeps templates consistent:
 ```html
 <!-- Formatting dates from JSON -->
 <p>Report Date: {{format(date(model.reportDate), 'MMMM dd, yyyy')}}</p>
