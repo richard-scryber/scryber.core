@@ -16,6 +16,14 @@ namespace Scryber.PDF.Layout
     /// </summary>
     public class LayoutEngineFlexGrid : LayoutEngineTable
     {
+        /// <summary>
+        /// CSS table and grid rows are kept together for now (rules C1 and C2, phase 4 of Plans/TableRowSplit.md).
+        /// </summary>
+        protected override bool SupportsRowSplit
+        {
+            get { return false; }
+        }
+
         // -----------------------------------------------------------------------
         // Track definition — one entry per column
         // -----------------------------------------------------------------------

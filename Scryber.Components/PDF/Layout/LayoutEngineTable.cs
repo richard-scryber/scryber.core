@@ -264,6 +264,9 @@ namespace Scryber.PDF.Layout
 
             RowReference rowRef = _tblRef.AllRows[index];
 
+            //The styles at the level of the table, for laying out header rows on a new page if this row splits
+            StyleStack tableLevelStyles = (!repeating && null == _split && !this.Context.IsMeasuring) ? this.Context.StyleStack.Clone() : null;
+
             Style rowStyle = rowRef.FullStyle;
             this.Context.StyleStack.Push(rowRef.AppliedStyle);
 
@@ -301,20 +304,29 @@ namespace Scryber.PDF.Layout
 
             this._rowblock = tableblock.BeginNewContainerBlock(row, this, rowStyle, rowpos.DisplayMode);
 
-            //A row is always kept together for now, whatever its break-inside. The table cannot continue a row
-            //on the next page yet, so letting a row split (break-inside: auto) lost the rest of its cells.
-            //Kept together, a row that fits a page moves there whole; splitting comes with the row split work.
+            //The row block is kept together by the usual overflow (it moves whole). A row that can split is laid out
+            //in pieces by this engine instead (LayoutEngineTable_RowSplit), which takes the overflow before that.
             this._rowblock.OverflowSplit = OverflowSplit.Never;
 
             rowRef.Block = this._rowblock;
 
+            bool canSplit = null != tableLevelStyles && this.CanSplitRow(index, repeating, tableblock);
+
             //Set the height to the page height and then we can move it after if it's too big for the height, unless it's explicit.
+            //A row that can split is given the space left on the page, so a cell that does not fit overflows into the next piece.
 
             Unit pageHeight = this.Context.DocumentLayout.CurrentPage.Height;
             Unit h = pageHeight;// block.AvailableBounds.Height;
 
             if (_heights[index].Explicit)
                 h = _heights[index].Size;
+            else if (canSplit)
+            {
+                h = Unit.Max(Unit.Zero, this.AllCells.CurrentGrid.AvailableSpace.Height - _rowOffset);
+                //Rows (and cells) clip by default, so content never runs past them. A row that can split lets its
+                //content overflow instead, so it reaches TryContinueInNextPiece and carries on in the next piece.
+                rowpos.OverflowAction = OverflowAction.NewPage;
+            }
             Unit w = tableblock.AvailableBounds.Width;
             Unit y = _rowOffset;
 
@@ -323,10 +335,22 @@ namespace Scryber.PDF.Layout
             PDFColumnOptions rowOpts = new PDFColumnOptions() { AlleyWidth = Unit.Zero, AutoFlow = false, ColumnCount = this.AllCells.TotalColumnCount };
             this._rowblock.InitRegions(totalbounds, rowpos, rowOpts, this.Context);
 
-
+            if (canSplit)
+                this.BeginRowSplitState(row, index, rowStyle, rowpos, tableLevelStyles, this._rowblock, h);
 
             //Layout the inner cells
-            Unit rowHeight = DoLayoutRowCells(row, index, repeating);
+            Unit rowHeight;
+            try
+            {
+                rowHeight = DoLayoutRowCells(row, index, repeating);
+            }
+            catch
+            {
+                if (canSplit)
+                    this.ClearRowSplit();
+                throw;
+            }
+            bool wasSplit = canSplit && null != _split && _split.IsSplit;
 
             //Refresh the reference to the current block (just in case)
             tableblock = this.AllCells.CurrentGrid.TableBlock;
@@ -336,6 +360,7 @@ namespace Scryber.PDF.Layout
             //A row that is already the first row of a grid at the top of its page or column would only be
             //moved again, page after page, so it stays where it is (and is reported as cut off below).
             if (rowHeight > this.AllCells.CurrentGrid.AvailableSpace.Height - _rowOffset 
+                && !wasSplit
                 && this.AllCells.CurrentGrid.Position.OverflowAction != OverflowAction.Clip
                 && !(index == this.AllCells.CurrentGrid.StartRowIndex && IsFirstInItsPageOrColumn(this.AllCells.CurrentGrid.TableBlock)))
             {
@@ -432,6 +457,9 @@ namespace Scryber.PDF.Layout
             {
                 LogLostContentMessage(this.Context, rowRef.Block, "Row " + (index + 1) + " of " + DescribeComponent(this.CounterComponent) + " is taller than the space left for it on the page, even after moving to a new page, so it is cut off at the bottom of the page and the rest of it is not shown.");
             }
+
+            if (canSplit)
+                this.ClearRowSplit();
 
             this._rowblock = null;
 
@@ -724,6 +752,11 @@ namespace Scryber.PDF.Layout
             {
                 _lastRowWasMovedToANewTable = false;
                 CellReference cref = _tblRef.AllCells[rowindex, cellindex];
+
+                bool splitting = !repeating && null != _split && _split.Row == row;
+                if (splitting)
+                    this.BeginSplitRowCell(cellindex); //every cell starts in the first piece of the row
+
                 PDFLayoutRegion cellRegion = this._rowblock.CurrentRegion;
 
                 Unit w = Unit.Zero;
@@ -739,6 +772,8 @@ namespace Scryber.PDF.Layout
                 if (cref.Type == CellContentType.Content && cref.Cell.Visible && cref.FullStyle.GetValue(StyleKeys.PositionDisplayKey, DisplayMode.Block) != DisplayMode.Invisible)
                 {
                     this.DoLayoutARowCell(cref, cref.Cell, cellindex, rowindex, repeating);
+                    if (splitting)
+                        this.EndSplitRowCell(cref, cellindex);
                 }
                 if (_lastRowWasMovedToANewTable) //to remove as not using.
                 {
@@ -762,6 +797,9 @@ namespace Scryber.PDF.Layout
                 cellindex += cref.ColumnSpan;
                 cellsprocessed++;
             }
+
+            if (!repeating && null != _split && _split.Row == row)
+                return this.EndRowSplit(rowindex);
 
             Unit maxh = this._tblRef.GetMaxCellHeightForRow(rowindex);
             this._tblRef.SetCellHeightForRow(rowindex, maxh);
@@ -832,8 +870,16 @@ namespace Scryber.PDF.Layout
                     if (cref.HasExplicitHeight)
                         full.Size.Height = cref.TotalHeight;
                 }
+
+
                 using (IPDFLayoutEngine engine = cell.GetEngine(this, this.Context, full))
                 {
+                    //In a row that can split, the cell carries on in the next piece rather than clipping
+                    //(it has no explicit height, or the row could not split). As in a browser, overflow: hidden
+                    //on a cell without a height hides nothing - the cell grows.
+                    if (!repeating && null != _split && _split.RowIndex == rowindex && engine is LayoutEngineTableCell cellEngine)
+                        cellEngine.ContinuesAcrossRowPieces = true;
+
                     engine.Layout(this.Context, full);
                 }
 
@@ -1510,7 +1556,7 @@ namespace Scryber.PDF.Layout
                 for (int rowindex = grid.StartRowIndex; rowindex < grid.EndRowIndex + 1; rowindex++)
                 {
                     RowReference rowref = this.AllCells.AllRows[rowindex];
-                    PDFLayoutBlock row = rowref.Block;
+                    PDFLayoutBlock row = grid.GetRowBlock(rowindex);
                     if (null != row)
                     {
                         Rect rowbounds = row.TotalBounds;
@@ -1522,7 +1568,10 @@ namespace Scryber.PDF.Layout
                             this.Context.TraceLog.Add(TraceLevel.Debug, TableEngineLogCategory, "Added row index " + rowindex + " to the table grid region " + tableregion.ToString());
 
                         //for this row set the region size in each of the cells to the matching size of the block.
-                        this.SetCellRegionSizesOnRow(rowindex, row);
+                        if (row == rowref.Block)
+                            this.SetCellRegionSizesOnRow(rowindex, row);
+                        else
+                            this.SetCellRegionSizesOnPiece(rowindex, row);
                     }
                     else
                         this.Context.TraceLog.Add(TraceLevel.Warning, TableEngineLogCategory, "Table row at index " + rowindex + " in table " + this.Table.ID + " does not have a block associated with it, so cannot push consistent widths");
@@ -1545,6 +1594,33 @@ namespace Scryber.PDF.Layout
             }
             if (this.Context.ShouldLogDebug)
                 this.Context.TraceLog.Add(TraceLevel.Debug, TableEngineLogCategory, "All row sizes added to the final table height");
+        }
+
+        /// <summary>
+        /// For a later piece of a split row: gives each cell block the width of the cell in the first piece,
+        /// and sizes its regions to the block, as SetCellRegionSizesOnRow does for the first.
+        /// </summary>
+        private void SetCellRegionSizesOnPiece(int rowindex, PDFLayoutBlock piece)
+        {
+            for (int i = 0; i < this.AllCells.TotalColumnCount && i < piece.Columns.Length; i++)
+            {
+                CellReference cref = this.AllCells.AllCells[rowindex, i];
+                PDFLayoutBlock cellblock = LastBlockIn(piece.Columns[i]);
+                if (null == cellblock || null == cref || null == cref.Block)
+                    continue;
+
+                Rect total = cellblock.TotalBounds;
+                total.Width = cref.Block.TotalBounds.Width;
+                cellblock.TotalBounds = total;
+
+                PDFLayoutRegion region = cellblock.Columns[0];
+                Rect bounds = region.TotalBounds;
+                PDFPositionOptions cellpos = cellblock.Position;
+                bounds.Width = cellblock.Width - (cellpos.Padding.Left + cellpos.Padding.Right + cellpos.Margins.Left + cellpos.Margins.Right);
+                bounds.Height = cellblock.Height - (cellpos.Padding.Top + cellpos.Padding.Bottom + cellpos.Margins.Top + cellpos.Margins.Bottom);
+                if (cellblock.ColumnOptions.ColumnCount == 1)
+                    region.TotalBounds = bounds;
+            }
         }
 
         private void SetCellRegionSizesOnRow(int rowindex, PDFLayoutBlock rowblock)

@@ -61,6 +61,19 @@ namespace Scryber.UnitLayouts
             public List<CollectorTraceLogEntry> Warnings { get; set; }
             public Exception Error { get; set; }
 
+            /// <summary>The tokens of every piece of text in the document, laid out or not. Text Chrome shows that is
+            /// not here (inside an SVG image, or two runs read as one word) cannot be checked, so is not counted as lost.</summary>
+            public HashSet<string> AllTextTokens { get; } = new HashSet<string>();
+
+            /// <summary>The tokens Chrome shows that are text in this document, but are not visible in Scryber's layout.</summary>
+            public HashSet<string> LostTokens(List<ChromePage> chrome)
+            {
+                var lost = ChromeTokens(chrome);
+                lost.IntersectWith(this.AllTextTokens);
+                lost.ExceptWith(this.VisibleTokens());
+                return lost;
+            }
+
             public int PageCount { get { return null == Layout ? 0 : Layout.AllPages.Count; } }
 
             /// <summary>Warnings written by the layout engine that content is clipped or lost.</summary>
@@ -144,6 +157,7 @@ namespace Scryber.UnitLayouts
         {
             if (component is TextLiteral literal && !string.IsNullOrWhiteSpace(literal.Text))
             {
+                result.AllTextTokens.UnionWith(Tokens(literal.Text));
                 ComponentArrangement arrange = literal.GetFirstArrangement();
                 var spans = (arrange as ComponentMultiArrangement)?.NextArrangement != null;
                 while (null != arrange)
@@ -247,8 +261,7 @@ namespace Scryber.UnitLayouts
         public static void AssertNothingLost(CaseResult result)
         {
             Assert.IsNull(result.Error, result.Name + " threw: " + result.Error?.Message);
-            var lost = ChromeTokens(Chrome(result.Name));
-            lost.ExceptWith(result.VisibleTokens());
+            var lost = result.LostTokens(Chrome(result.Name));
             Assert.AreEqual(0, lost.Count, result.Name + " lost content that Chrome shows: " + string.Join(", ", lost.Take(10)));
         }
 

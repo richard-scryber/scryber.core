@@ -1,0 +1,680 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Scryber.Components;
+using Scryber.Drawing;
+using Scryber.Styles;
+
+namespace Scryber.PDF.Layout
+{
+    /// <summary>
+    /// Splitting a table row across pages (Plans/TableRowSplit.md, phase 3).
+    /// </summary>
+    /// <remarks>
+    /// <para>A row that can split is laid out in pieces: the first piece takes the space left on the page,
+    /// and each following piece is a new row block at the top of the next grid (page or column), below the repeated
+    /// header rows. Each cell starts in the first piece. When its content overflows, the overflow reaches the row piece
+    /// (LayoutEngineBase.MoveToNextRegion calls TryContinueInNextPiece), and the cell carries on in the same column of
+    /// the next piece, created if it does not exist yet. The next cell then goes back to the first piece - re-entering its
+    /// page (PDFLayoutDocument.ReEnter) if that page has been closed - and does the same.</para>
+    /// <para>Rules (Plans/TableRowSplit.md): a row kept together (break-inside: avoid, the default) moves to a fresh page
+    /// once, whole, and splits only if it is still too tall, or if it is already at the top of the page (R2, R3, R3a).
+    /// A row with break-inside: auto splits where it is, once a cell has some content in the first piece (A1, A2).</para>
+    /// </remarks>
+    public partial class LayoutEngineTable
+    {
+        /// <summary>
+        /// The state of a row being laid out in pieces.
+        /// </summary>
+        private sealed class RowSplitState
+        {
+            public int RowIndex;
+            public TableRow Row;
+            public Style RowStyle;
+            public PDFPositionOptions RowPosition;
+
+            /// <summary>True for break-inside: auto - the row splits where it is, rather than moving first.</summary>
+            public bool AllowSplitInPlace;
+
+            /// <summary>The styles as they were before the row's own style was pushed, for laying out header rows.</summary>
+            public StyleStack TableLevelStyles;
+
+            /// <summary>The row blocks, one for each page (or column) the row is on.</summary>
+            public readonly List<PDFLayoutBlock> Pieces = new List<PDFLayoutBlock>();
+
+            /// <summary>The height each piece was given when it was opened.</summary>
+            public readonly List<Unit> PieceHeights = new List<Unit>();
+
+            /// <summary>The piece content is being laid out in.</summary>
+            public int PieceIndex;
+
+            /// <summary>The column of the cell being laid out.</summary>
+            public int Column;
+
+            /// <summary>True once the row has been moved, whole, to a fresh page.</summary>
+            public bool MovedWhole;
+
+            /// <summary>The re-entry of an earlier page, while a cell is laid out in a piece there.</summary>
+            public PDFLayoutReEntry ReEntry;
+
+            /// <summary>Guards against the hook running while it moves the row itself.</summary>
+            public bool InHook;
+
+            /// <summary>Set once some content would not fit even an empty piece: the row is clipped (and reported) from then on.</summary>
+            public bool Clipped;
+
+            public bool IsSplit { get { return this.Pieces.Count > 1; } }
+        }
+
+        private RowSplitState _split;
+
+        /// <summary>
+        /// True if this engine can split its rows across pages. CSS tables and grids keep their rows together for now (phase 4).
+        /// </summary>
+        protected virtual bool SupportsRowSplit
+        {
+            get { return true; }
+        }
+
+        /// <summary>
+        /// Returns true if the row at the index can be laid out in pieces. Header rows, measuring, rows with an explicit
+        /// height, rows in a rowspan group, tables that clip, and tables that should not split (or are inside a block that
+        /// should not) are laid out as before.
+        /// </summary>
+        private bool CanSplitRow(int index, bool repeating, PDFLayoutBlock tableblock)
+        {
+            string reason = null;
+            if (repeating || this.Context.IsMeasuring || !this.SupportsRowSplit)
+                return false;
+            else if (null != _split)
+                return false; //a row is already being split - a nested call (header rows)
+            else if (_heights[index].Explicit)
+                reason = "it has an explicit height";
+            else if (this.AllCells.CurrentGrid.Position.OverflowAction == OverflowAction.Clip)
+                reason = "the table clips its content";
+            else if (!this.CanSplitTable())
+                reason = "the table should not split";
+            else if (HasAvoidAncestorThatWouldMove(tableblock))
+                reason = "the table is in a block that should not split";
+            else if (IsRowSpannedFromPreviousRow(index) || GetRowspanGroupEnd(index) != index)
+                reason = "it is in a rowspan group"; //phase 4
+            else if (this.IsNestedInATableCell())
+                reason = "the table is inside a cell of another table"; //phase 4
+            else if (ContainsTable(this.Table.Rows[index]))
+                reason = "it has a table inside it"; //phase 4
+
+            if (null != reason)
+            {
+                if (this.Context.ShouldLogDebug)
+                    this.Context.TraceLog.Add(TraceLevel.Debug, TableEngineLogCategory, "Row " + (index + 1) + " of " + DescribeComponent(this.CounterComponent) + " is kept together, as " + reason);
+                return false;
+            }
+            return true;
+        }
+
+        private bool? _isNestedInCell;
+
+        /// <summary>
+        /// True if this table is inside a cell of another table (or CSS table or grid).
+        /// </summary>
+        private bool IsNestedInATableCell()
+        {
+            if (!_isNestedInCell.HasValue)
+            {
+                bool nested = false;
+                IComponent parent = this.Table.Parent;
+                while (null != parent && !nested)
+                {
+                    nested = parent is TableCell;
+                    parent = parent.Parent;
+                }
+
+                //CSS tables and grids wrap loose content in cells of their own, which are not always its parent component
+                IPDFLayoutEngine engine = this.ParentEngine;
+                while (null != engine && !nested)
+                {
+                    nested = engine is LayoutEngineTable || engine is LayoutEngineTableCell;
+                    engine = engine.ParentEngine;
+                }
+                _isNestedInCell = nested;
+            }
+            return _isNestedInCell.Value;
+        }
+
+        /// <summary>
+        /// True if the component contains a table (or CSS table or grid) at any depth.
+        /// </summary>
+        private static bool ContainsTable(IComponent component)
+        {
+            if (component is IContainerComponent container && container.HasContent)
+            {
+                foreach (IComponent child in container.Content)
+                {
+                    if (child is TableGrid)
+                        return true;
+                    if (child is Panel panel)
+                    {
+                        Style applied = panel.GetAppliedStyle();
+                        DisplayMode display = applied.GetValue(StyleKeys.PositionDisplayKey, DisplayMode.Block);
+                        if (display == DisplayMode.InlineBlock)
+                            display = applied.GetValue(StyleKeys.PositionDisplayInsideKey, display);
+                        if (display == DisplayMode.Table || display == DisplayMode.FlexGrid)
+                            return true;
+                    }
+                    if (ContainsTable(child))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Begins the split state for a row whose first piece has just been created.
+        /// </summary>
+        private void BeginRowSplitState(TableRow row, int index, Style rowStyle, PDFPositionOptions rowpos, StyleStack tableLevelStyles, PDFLayoutBlock firstPiece, Unit height)
+        {
+            var split = new RowSplitState()
+            {
+                RowIndex = index,
+                Row = row,
+                RowStyle = rowStyle,
+                RowPosition = rowpos,
+                AllowSplitInPlace = rowStyle.GetValue(StyleKeys.OverflowSplitKey, OverflowSplit.Any) == OverflowSplit.Any,
+                TableLevelStyles = tableLevelStyles
+            };
+            split.Pieces.Add(firstPiece);
+            split.PieceHeights.Add(height);
+            _split = split;
+        }
+
+        /// <summary>
+        /// Called before each cell of a row that may split: the cell starts in the first piece, in its own column.
+        /// </summary>
+        private void BeginSplitRowCell(int column)
+        {
+            var split = _split;
+            split.Column = column;
+            if (split.PieceIndex != 0 || split.ReEntry != null)
+            {
+                EndSplitReEntry(split);
+                PDFLayoutBlock first = split.Pieces[0];
+                if (first.IsClosed)
+                    split.ReEntry = this.DocumentLayout.ReEnter(first);
+                split.PieceIndex = 0;
+                this._rowblock = first;
+            }
+            this._rowblock.SetCurrentColumn(column);
+        }
+
+        /// <summary>
+        /// Called after each cell of a row that may split. The cell's reference is kept to its block in the first piece.
+        /// </summary>
+        private void EndSplitRowCell(CellReference cref, int column)
+        {
+            var split = _split;
+            if (!split.IsSplit)
+                return;
+
+            PDFLayoutBlock firstCell = LastBlockIn(split.Pieces[0].Columns[column]);
+            if (null != firstCell)
+                cref.Block = firstCell;
+        }
+
+        /// <summary>
+        /// Called once all the cells of a row that may split are laid out. Returns to the last page,
+        /// makes the last piece the current row block, and sizes the pieces. Returns the height of the last piece.
+        /// </summary>
+        private Unit EndRowSplit(int rowindex)
+        {
+            var split = _split;
+            EndSplitReEntry(split);
+
+            int last = split.Pieces.Count - 1;
+            this._rowblock = split.Pieces[last];
+            split.PieceIndex = last;
+
+            if (!split.IsSplit)
+            {
+                Unit maxh = this._tblRef.GetMaxCellHeightForRow(rowindex);
+                this._tblRef.SetCellHeightForRow(rowindex, maxh);
+                return maxh;
+            }
+
+            //Every piece but the last fills the space it was given, to the bottom of its page.
+            //The last is as tall as its tallest cell. Each cell in a piece is the height of the piece.
+            Unit lastHeight = Unit.Zero;
+            for (int i = 0; i < split.Pieces.Count; i++)
+            {
+                PDFLayoutBlock piece = split.Pieces[i];
+                Unit h;
+                if (i < last)
+                    h = split.PieceHeights[i];
+                else
+                {
+                    h = Unit.Zero;
+                    foreach (PDFLayoutRegion col in piece.Columns)
+                    {
+                        PDFLayoutBlock cell = LastBlockIn(col);
+                        if (null != cell)
+                            h = Unit.Max(h, cell.Height);
+                    }
+                    lastHeight = h;
+                }
+
+                foreach (PDFLayoutRegion col in piece.Columns)
+                {
+                    PDFLayoutBlock cell = LastBlockIn(col);
+                    if (null != cell)
+                    {
+                        Rect total = cell.TotalBounds;
+                        total.Height = h;
+                        cell.TotalBounds = total;
+                    }
+                }
+
+                if (piece.IsClosed)
+                {
+                    Rect total = piece.TotalBounds;
+                    total.Height = h;
+                    piece.TotalBounds = total;
+                    piece.Size = total.Size;
+                }
+            }
+
+            this._tblRef.AllRows[rowindex].ExplicitHeight = split.PieceHeights[0];
+            return lastHeight;
+        }
+
+        /// <summary>
+        /// Clears the split state at the end of the row.
+        /// </summary>
+        private void ClearRowSplit()
+        {
+            if (null != _split)
+                EndSplitReEntry(_split);
+            _split = null;
+        }
+
+        private static void EndSplitReEntry(RowSplitState split)
+        {
+            if (null != split.ReEntry)
+            {
+                split.ReEntry.Return();
+                split.ReEntry = null;
+            }
+        }
+
+        private static PDFLayoutBlock LastBlockIn(PDFLayoutRegion region)
+        {
+            for (int i = region.Contents.Count - 1; i >= 0; i--)
+            {
+                if (region.Contents[i] is PDFLayoutBlock block)
+                    return block;
+            }
+            return null;
+        }
+
+        //
+        // the overflow hook
+        //
+
+        /// <summary>
+        /// Content in a cell of the row being split has overflowed its piece. Moves the row whole to a fresh page
+        /// (once, for a row kept together that is not at the top of its page), or carries the cell on in the next piece.
+        /// </summary>
+        protected internal override bool TryContinueInNextPiece(PDFLayoutBlock block, Stack<PDFLayoutBlock> inner, PDFLayoutBlock tomove, Unit requiredHeight, ref PDFLayoutRegion region, ref PDFLayoutBlock innerBlock, out bool newPage)
+        {
+            newPage = false;
+            var split = _split;
+            if (null == split || split.InHook || split.Clipped || this.Context.IsMeasuring)
+                return false;
+            if (block != split.Pieces[split.PieceIndex])
+                return false;
+
+            //Content that does not fit an empty piece at the top of a page (a line or image taller than a page)
+            //would only make another empty piece, and another. It stays where it is, clipped (and reported).
+            if (!CellHasContent(block, split.Column) && (split.PieceIndex > 0 || split.MovedWhole || IsRowAtTopOfItsPage(block)))
+            {
+                split.Clipped = true;
+                return false;
+            }
+
+            split.InHook = true;
+            try
+            {
+                if (!split.IsSplit && !ShouldSplitNow(split, block))
+                {
+                    if (this.MoveSplitRowWhole(split))
+                    {
+                        //The whole row is on a fresh page now - the content carries on where it was.
+                        newPage = true;
+                        return true;
+                    }
+                }
+
+                return this.ContinueInNextPiece(split, block, inner, tomove, ref region, ref innerBlock, out newPage);
+            }
+            finally
+            {
+                split.InHook = false;
+            }
+        }
+
+        /// <summary>
+        /// Returns true if the row should split now, rather than move whole to a fresh page first.
+        /// </summary>
+        private bool ShouldSplitNow(RowSplitState split, PDFLayoutBlock piece)
+        {
+            if (split.MovedWhole)
+                return true; //moved once already (R3)
+            if (IsRowAtTopOfItsPage(piece))
+                return true; //moving would not give it more space (R3a)
+            if (split.AllowSplitInPlace && CellHasContent(piece, split.Column))
+                return true; //break-inside: auto, and something of the cell fits (A1)
+
+            return false;
+        }
+
+        /// <summary>
+        /// True if only repeated header rows are above the row in its table, and the table is at the top of its page or column.
+        /// </summary>
+        private bool IsRowAtTopOfItsPage(PDFLayoutBlock piece)
+        {
+            PDFLayoutBlock table = piece.Parent as PDFLayoutBlock;
+            if (null == table)
+                return false;
+
+            PDFLayoutRegion region = table.CurrentRegion;
+            foreach (PDFLayoutItem item in region.Contents)
+            {
+                if (item == piece)
+                    break;
+                if (!(item is PDFLayoutBlock other) || !IsRepeatingRow(other.Owner))
+                    return false;
+            }
+            return IsFirstInItsPageOrColumn(table);
+        }
+
+        private bool IsRepeatingRow(IComponent owner)
+        {
+            if (!this.AllCells.HasRepeats)
+                return false;
+            foreach (RowReference rref in this.AllCells.RepeatRows)
+            {
+                if (rref.Row == owner)
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// True if the cell in the column of the piece has any content laid out in it - a closed line or block,
+        /// at any depth (the content may be inside an open block in the cell).
+        /// </summary>
+        private static bool CellHasContent(PDFLayoutBlock piece, int column)
+        {
+            if (column < 0 || column >= piece.Columns.Length)
+                return false;
+            PDFLayoutBlock cell = LastBlockIn(piece.Columns[column]);
+            return null != cell && BlockHasContent(cell);
+        }
+
+        private static bool BlockHasContent(PDFLayoutBlock block)
+        {
+            foreach (PDFLayoutRegion col in block.Columns)
+            {
+                foreach (PDFLayoutItem item in col.Contents)
+                {
+                    if (item.IsClosed && item.Height > Unit.Zero)
+                        return true;
+                    if (!item.IsClosed && item is PDFLayoutBlock inner && BlockHasContent(inner))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Moves the row, with the cells laid out so far, to a fresh page, below the repeated header rows. Returns false if it cannot.
+        /// </summary>
+        private bool MoveSplitRowWhole(RowSplitState split)
+        {
+            if (split.MovedWhole)
+                return false;
+
+            PDFLayoutBlock row = split.Pieces[0];
+            GridReference origGrid = this.AllCells.CurrentGrid;
+            PDFLayoutBlock origTable = origGrid.TableBlock;
+            PDFLayoutRegion origRegion = origTable.CurrentRegion;
+
+            //Take the row (still open, with the cell being laid out) out of the table first,
+            //so closing the table does not close it.
+            if (origRegion.Contents.Count == 0 || origRegion.Contents[origRegion.Contents.Count - 1] != row)
+                return false;
+            origRegion.RemoveItem(row);
+
+            origGrid.EndRowIndex = split.RowIndex - 1;
+            Size origSize = origGrid.CalculateContentSize();
+            if (!origTable.IsClosed)
+                origTable.Close();
+            origTable.SetContentSize(origSize.Width, origSize.Height);
+
+            PDFLayoutRegion tregion = origRegion;
+            PDFLayoutBlock tblock = origTable;
+            this._rowIndex = split.RowIndex;
+            bool newPage;
+            if (!this.MoveToNextRegion(Unit.Zero, ref tregion, ref tblock, out newPage))
+            {
+                //Cannot move: put the row back where it was
+                origTable.ReOpen();
+                origRegion.ReOpen(includeChildren: false);
+                origRegion.Contents.Add(row);
+                return false;
+            }
+
+            if (origGrid.EndRowIndex < 0)
+                origTable.ExcludeFromOutput = true; //nothing left in the old grid
+
+            split.MovedWhole = true;
+
+            //Repeat the header rows at the top of the new grid, then put the row back in below them
+            Unit repeath = this.LayoutRepeatingRowsForSplit(split);
+
+            GridReference grid = this.AllCells.CurrentGrid;
+            PDFLayoutRegion newRegion = grid.TableBlock.CurrentRegion;
+            newRegion.AddExistingItem(row);
+            row.Offset(0, repeath - row.TotalBounds.Y);
+
+            Unit h = grid.AvailableSpace.Height - repeath;
+            row.ResetAvailableHeight(h, true);
+            split.PieceHeights[0] = h;
+
+            if (this.Context.ShouldLogVerbose)
+                this.Context.TraceLog.Add(TraceLevel.Verbose, TableEngineLogCategory, "Moved row " + (split.RowIndex + 1) + " of " + DescribeComponent(this.CounterComponent) + " whole to a new page, as it does not fit the space left");
+
+            return true;
+        }
+
+        /// <summary>
+        /// Lays out the repeating header rows at the top of the current (new) grid, with the styles at the level of the table.
+        /// </summary>
+        private Unit LayoutRepeatingRowsForSplit(RowSplitState split)
+        {
+            StyleStack orig = this.Context.StyleStack;
+            PDFLayoutBlock origRowblock = this._rowblock;
+            this.Context.StyleStack = split.TableLevelStyles.Clone();
+            try
+            {
+                return this.DoLayoutRepeatingRows(split.RowIndex);
+            }
+            finally
+            {
+                this.Context.StyleStack = orig;
+                this._rowblock = origRowblock;
+            }
+        }
+
+        /// <summary>
+        /// Closes the cell's blocks in this piece, moves on to the next piece (creating it on a new page if needed),
+        /// and starts the cell's blocks again in the same column there.
+        /// </summary>
+        private bool ContinueInNextPiece(RowSplitState split, PDFLayoutBlock piece, Stack<PDFLayoutBlock> inner, PDFLayoutBlock tomove, ref PDFLayoutRegion region, ref PDFLayoutBlock innerBlock, out bool newPage)
+        {
+            newPage = false;
+            PDFLayoutRegion origRegion = region;
+            PDFLayoutBlock origBlock = innerBlock;
+            int i = split.PieceIndex;
+            bool hasNext = i + 1 < split.Pieces.Count;
+
+            //A new piece can only be made from the last piece, which is on the last page.
+            if (!hasNext && split.ReEntry != null)
+                return false;
+
+            //A block that should not split moves on to the next piece with the content
+            if (null != tomove)
+                (tomove.Parent as PDFLayoutBlock).CurrentRegion.RemoveLastItem();
+
+            //Close the cell's blocks in this piece, from the inside out
+            var innerList = new List<PDFLayoutBlock>(inner); //outermost first
+            for (int k = innerList.Count - 1; k >= 0; k--)
+            {
+                PDFLayoutBlock child = innerList[k];
+                if (!child.IsClosed)
+                {
+                    child.Close();
+                    PDFLayoutRegion parentRegion = (k == 0) ? piece.CurrentRegion : ((PDFLayoutBlock)child.Parent).CurrentRegion;
+                    parentRegion.AddToSize(child);
+                }
+            }
+
+            PDFLayoutBlock target;
+            if (hasNext)
+            {
+                EndSplitReEntry(split);
+                target = split.Pieces[i + 1];
+                if (target.IsClosed)
+                    split.ReEntry = this.DocumentLayout.ReEnter(target);
+            }
+            else
+            {
+                target = this.CreateNextRowPiece(split, piece);
+                if (null == target)
+                {
+                    LogLostContentMessage(this.Context, piece, "Row " + (split.RowIndex + 1) + " of " + DescribeComponent(this.CounterComponent) + " could not carry on onto a new page, so the rest of it is not laid out.");
+                    this.ContinueLayout = false;
+                    return false;
+                }
+            }
+
+            newPage = true;
+            split.PieceIndex = i + 1;
+            this._rowblock = target;
+            target.SetCurrentColumn(split.Column);
+            CopyColumnBounds(split.Pieces[0], target, split.Column);
+
+            //Start the cell's blocks again in the same column of the next piece, from the outside in
+            PDFLayoutBlock current = target;
+            for (int k = 0; k < innerList.Count; k++)
+            {
+                PDFLayoutBlock child = innerList[k];
+                current = child.Engine.CloseCurrentBlockAndStartNewInRegion(child, current.CurrentRegion);
+            }
+
+            region = current.CurrentRegion;
+            innerBlock = current;
+
+            if (null != tomove)
+            {
+                Unit origHeight = region.UsedSize.Height;
+                region.AddExistingItem(tomove);
+                tomove.ResetAvailableHeight(region.AvailableHeight - origHeight, true);
+                region = origRegion;
+                innerBlock = origBlock;
+            }
+
+            if (this.Context.ShouldLogVerbose)
+                this.Context.TraceLog.Add(TraceLevel.Verbose, TableEngineLogCategory, "Carried cell " + (split.Column + 1) + " of row " + (split.RowIndex + 1) + " of " + DescribeComponent(this.CounterComponent) + " on into piece " + (i + 2) + " of the row");
+
+            return true;
+        }
+
+        /// <summary>
+        /// Closes the piece and the table grid it is in, moves the table on to the next page or column (a new grid),
+        /// repeats the header rows there, and creates the next piece of the row below them. Returns null if the table cannot move on.
+        /// </summary>
+        private PDFLayoutBlock CreateNextRowPiece(RowSplitState split, PDFLayoutBlock piece)
+        {
+            if (!piece.IsClosed)
+                piece.Close();
+
+            GridReference grid = this.AllCells.CurrentGrid;
+            grid.SetRowBlock(split.RowIndex, piece);
+            grid.EndRowIndex = split.RowIndex;
+
+            PDFLayoutBlock table = grid.TableBlock;
+            Size gridSize = grid.CalculateContentSize();
+            if (!table.IsClosed)
+                table.Close();
+            table.SetContentSize(gridSize.Width, gridSize.Height);
+            table.OverflowSplit = OverflowSplit.Any;
+
+            PDFLayoutRegion tregion = table.CurrentRegion;
+            PDFLayoutBlock tblock = table;
+            this._rowIndex = split.RowIndex;
+
+            bool newPage;
+            if (!this.MoveToNextRegion(Unit.Zero, ref tregion, ref tblock, out newPage))
+                return null;
+
+            //BeginNewGrid ends the previous grid at the row before - but this row is in both.
+            grid.EndRowIndex = split.RowIndex;
+
+            this.LayoutRepeatingRowsForSplit(split);
+
+            GridReference next = this.AllCells.CurrentGrid;
+            PDFLayoutBlock newTable = next.TableBlock;
+            Unit h = next.AvailableSpace.Height - this._rowOffset;
+
+            PDFLayoutBlock nextPiece = newTable.BeginNewContainerBlock(split.Row, this, split.RowStyle, split.RowPosition.DisplayMode);
+            nextPiece.OverflowSplit = piece.OverflowSplit;
+            Rect total = new Rect(Unit.Zero, this._rowOffset, newTable.AvailableBounds.Width, h);
+            PDFColumnOptions rowOpts = new PDFColumnOptions() { AlleyWidth = Unit.Zero, AutoFlow = false, ColumnCount = this.AllCells.TotalColumnCount };
+            nextPiece.InitRegions(total, split.RowPosition, rowOpts, this.Context);
+            nextPiece.BlockRepeatIndex = piece.BlockRepeatIndex + 1;
+            piece.IsContinued = true;
+
+            CopyColumnBounds(split.Pieces[0], nextPiece);
+            next.SetRowBlock(split.RowIndex, nextPiece);
+            this._tblRef.SplitRowPieces.Add(nextPiece);
+
+            split.Pieces.Add(nextPiece);
+            split.PieceHeights.Add(h);
+
+            return nextPiece;
+        }
+
+        /// <summary>
+        /// Gives the columns of a later piece the same offsets and widths as the first piece's.
+        /// </summary>
+        private static void CopyColumnBounds(PDFLayoutBlock from, PDFLayoutBlock to)
+        {
+            for (int c = 0; c < from.Columns.Length && c < to.Columns.Length; c++)
+                CopyColumnBounds(from, to, c);
+        }
+
+        /// <summary>
+        /// Gives one column of a later piece the same offset and width as the first piece's
+        /// (set when its cell started, by DoLayoutRowCells).
+        /// </summary>
+        private static void CopyColumnBounds(PDFLayoutBlock from, PDFLayoutBlock to, int c)
+        {
+            if (from == to || c >= from.Columns.Length || c >= to.Columns.Length)
+                return;
+            Rect src = from.Columns[c].TotalBounds;
+            Rect dest = to.Columns[c].TotalBounds;
+            dest.X = src.X;
+            dest.Width = src.Width;
+            to.Columns[c].TotalBounds = dest;
+        }
+    }
+}

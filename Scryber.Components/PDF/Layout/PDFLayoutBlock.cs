@@ -540,6 +540,21 @@ namespace Scryber.PDF.Layout
             this.IsClosed = false;
         }
 
+        /// <summary>
+        /// Makes the column (region) at the index the current region of this block, re-opening it if it was closed.
+        /// Used by the table engine to go back to a column of a row piece when the next cell is laid out.
+        /// </summary>
+        internal void SetCurrentColumn(int index)
+        {
+            if (null == this.Columns || index < 0 || index >= this.Columns.Length)
+                throw new ArgumentOutOfRangeException(nameof(index));
+
+            PDFLayoutRegion col = this.Columns[index];
+            if (col.IsClosed)
+                col.ReOpen(includeChildren: false);
+            this.CurrentRegion = col;
+        }
+
         #region Re-entering a closed block - RecordOpenSizes() + ReOpenForLayout()
 
         //The sizes of the block and its columns just before it was closed (and shrunk to fit its content)

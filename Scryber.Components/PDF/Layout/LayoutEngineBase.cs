@@ -2997,6 +2997,14 @@ namespace Scryber.PDF.Layout
                         newPage = false;
                         return true;
                     }
+                    else if (current.Engine is LayoutEngineBase owner && owner.TryContinueInNextPiece(current, reverseBlocks, tomove, requiredHeight, ref region, ref block, out newPage))
+                    {
+                        //The engine that owns this block has taken the overflow - e.g. a table row that carries its cells
+                        //on into the next piece of the row - and set the region and block to carry on in.
+                        if (this.Context.ShouldLogDebug)
+                            this.Context.TraceLog.End(TraceLevel.Debug, logCategory, "Block " + current + " continued the content in its next piece");
+                        return true;
+                    }
                     else if ((current.Position.Height.HasValue || current.Position.MaximumHeight.HasValue) //we are past the available height and are locked from overflowing further
                         && !(current.Owner is Page)) //unless we are a page - where the height can be set, but we can also overflow.
                     {
@@ -3026,7 +3034,7 @@ namespace Scryber.PDF.Layout
                         //So clip it from here, as a table row is by default: the content carries on in the same
                         //place and is cut off at the bottom of the page, the rows after it are still laid out,
                         //and we say so.
-                        this.LogLostContent(current, "is in " + DescribeComponent(current.Owner) + ", which is taller than a whole page and cannot be split yet, so it is cut off at the bottom of the page and the rest of it is not shown");
+                        this.LogLostContent(current, "is in " + DescribeComponent(current.Owner) + ", and does not fit on a whole page (or the row cannot split), so it is cut off at the bottom of the page and the rest of it is not shown");
 
                         if (this.Context.ShouldLogDebug)
                             this.Context.TraceLog.End(TraceLevel.Debug, logCategory, "Block " + current + " cannot be split, and is already at the top of the page. Clipping it in place");
@@ -3271,6 +3279,30 @@ namespace Scryber.PDF.Layout
                 this.Context.TraceLog.Add(TraceLevel.Verbose, logCategory, "Completed the overflow to a new region");
 
 
+        }
+
+        #endregion
+
+        #region protected internal virtual bool TryContinueInNextPiece(...)
+
+        /// <summary>
+        /// Called on the engine that created a block, while content inside that block is overflowing (MoveToNextRegion),
+        /// before the block is moved or split in the usual way. An engine that lays its content out in pieces of its own
+        /// (a table row carried over several pages) returns true, having closed the inner blocks, moved on to its next
+        /// piece, started the inner blocks again there and set the region and block for the content to carry on in.
+        /// The base implementation returns false.
+        /// </summary>
+        /// <param name="block">The block this engine created, that the overflow has reached.</param>
+        /// <param name="inner">The open blocks inside it, from the outermost (top of the stack) to the innermost.</param>
+        /// <param name="tomove">A block inside that should not split, and so moves with the content, or null.</param>
+        /// <param name="requiredHeight">The height the content needs.</param>
+        /// <param name="region">On return, the region to carry on in.</param>
+        /// <param name="innerBlock">On return, the block to carry on in.</param>
+        /// <param name="newPage">On return, true if the content is now on a different page.</param>
+        protected internal virtual bool TryContinueInNextPiece(PDFLayoutBlock block, Stack<PDFLayoutBlock> inner, PDFLayoutBlock tomove, Unit requiredHeight, ref PDFLayoutRegion region, ref PDFLayoutBlock innerBlock, out bool newPage)
+        {
+            newPage = false;
+            return false;
         }
 
         #endregion
