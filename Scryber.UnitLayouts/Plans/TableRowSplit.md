@@ -2,16 +2,26 @@
 
 - **Branch:** `feature/table-row-split`, from master at 9.11.0 (01f67102)
 - **Owner:** Scryber Core Engine session
-- **Status:** plan agreed 26 Nov 2026; nothing built yet
-- **Tests:** `Scryber.UnitLayouts/TableSplit_Tests.cs` and `Scryber.UnitLayouts/AvoidBreak_Tests.cs`
+- **Status:** plan agreed 26 Nov 2026. Only `break-inside: initial` is fixed so far (f4aecf13).
+- **Tests:**
+  - `Scryber.UnitLayouts/TableSplit_Tests.cs`
+  - `Scryber.UnitLayouts/AvoidBreak_Tests.cs`
+  - `Scryber.UnitLayouts/CSSTableSplit_Tests.cs`
+  - `Scryber.UnitLayouts/GridSplit_Tests.cs`
+  - `Scryber.UnitLayouts/RowspanSplit_Tests.cs`
 
 ## Why
 
-Three bugs, all checked on 9.11.0 against Chrome's print output (headless, `--print-to-pdf`):
+These bugs were all checked on 9.11.0 against Chrome's print output (headless, `--print-to-pdf`).
 
 1. **A table row taller than a page loses content without warning.** The row's base style is `Overflow.Split = Never` with `Overflow.Action = Clip` (`TableRow.GetBaseStyle`). The engine moves the row to a new page, caps it at one page tall and clips the rest. In one test, 13 lines disappeared.
 2. **A `break-inside: avoid` block taller than a page runs away.** `LayoutEngineBase.MoveToNextRegion` moves it to a new page on every overflow. One test produced 110 blank pages.
 3. **`break-inside: auto` on a row is ignored.** The table engine never reads the row's own split setting, so there's no way to let a row break.
+4. **A tall `display: table-cell` div runs away and then loses content (ct1).** It produces 32 blank pages, then the row is clipped at one page tall.
+5. **A grid item taller than a page loses content (g1).** It moves to the next page and is clipped: 31 of 90 lines are lost, with no warning.
+6. **An overflowing rowspan loses a whole row (rs1).** A rowspan cell taller than a page leaves a blank page, is clipped, and the row it spans (B1, B2) disappears completely. A tall cell in the second row of a rowspan group (rs3) is clipped.
+7. **An image taller than a page in a cell is clipped (q4a).** Chrome slices it across two pages.
+8. **The row above moves too (r3, r3d, r3g).** When a row moves to the next page and little room is left under the rows above, the whole table moves with it; in r3d that was all three rows above. With more room (r3f), only the row moves. It isn't the rowspan code (`MovePreviousRows` only runs for rowspans), so the cause is still to find.
 
 ## The rules (agreed with Richard, 26 Nov)
 
@@ -26,8 +36,24 @@ Every row starts out as `break-inside: avoid` through its base style, as now. A 
 
 **Rows set to `break-inside: auto`:**
 
-- **A1.** The row splits where it is, provided the minimum fits on the current page: the first line of every cell that has content, plus the cell's top padding and border.
+- **A1.** The row splits where it is, provided the minimum fits on the current page: the first line of every cell that has content, plus the cell's top padding and border. A cell that starts with an image needs the whole image to fit, which is what Chrome does (q4c). When `orphans` and `widows` arrive (issue #127), table cells obey them too, and they replace this minimum.
 - **A2.** If less than that fits, the row moves to the next page, as in R2 or R3.
+
+**The rows above a moved row (decided 26 Nov):**
+
+- **P.** A row that moves to the next page never takes the rows above it with it. The only exception is the rows of its own rowspan group (O rules).
+
+**CSS tables and grid (proposed, to confirm):**
+
+- **C1.** A `display: table-row` div and a grid row follow the same rules as `<tr>`: they're kept together by default (R1 to R3), and `break-inside: auto` lets them split in place (A1, A2). Scryber already keeps both together today (ct2, g2), so existing templates don't reflow. Chrome splits them in place, as it does for every row that isn't set to avoid.
+- **C2.** For grid, the setting is read from the items in the row: if any item in the row is set to avoid, the row is kept together.
+
+**Rowspan groups (O rules, from Chrome rs1 to rs4):**
+
+- **O1.** A rowspan group that fits the space left stays where it is.
+- **O2.** A group that fits a fresh page moves there whole, with all its rows, as now (rs2, rs4).
+- **O3.** A group taller than a fresh page moves once, then splits. The spanning cell carries on into the pieces, and the extra height of the spanning cell is shared out among the rows it spans, as Chrome does, so the spanned rows are placed down the pieces rather than all on the first (rs1).
+- **O4.** A tall cell in one of the group's rows splits under R3, and the spanning cell runs alongside it (rs3).
 
 **Blocks and tables set to `break-inside: avoid`:**
 
@@ -36,11 +62,33 @@ Every row starts out as `break-inside: avoid` through its base style, as now. A 
 
 **Everywhere:**
 
+- **I.** An image, SVG or other unbreakable item that doesn't fit the rest of its piece moves to the next piece. If it's taller than a whole page, it's sliced across the pieces like Chrome does (q4a, q4b): drawn once per page and clipped to each page. Until slicing is built (phase 4), it's clipped at the page edge with a warning.
 - **N.** Content is never dropped silently. Where something is still clipped (an explicit `height`, `overflow: hidden`, a line taller than a whole page), the trace log gets a warning naming the element.
 
 ### What a split row looks like (from Chrome)
 
-These come from Chrome test cases r6b, r6d and r7b, kept in the scratchpad's `tidewell/rows` folder.
+These come from Chrome test cases kept in the scratchpad's `tidewell/rows` folder. Phase 0 moves them into the repo.
+
+| Case | What | Chrome | Scryber 9.11.0 |
+|---|---|---|---|
+| r6b | 3 columns, the middle cell taller than a page | all three start on page 1, the middle carries on | moved to page 2 and clipped |
+| r6d | as r6b, the right cell longest | the right cell makes a third piece | clipped |
+| r7b | a row set to avoid, taller than a page | moved once, then split | clipped |
+| s40/s54 | a row (no avoid) that fits a page | split in place if about two lines fit, otherwise moved | moved whole |
+| q4a | an image 1100pt tall in a cell | the row moves to page 2 and the image is sliced across pages 2 and 3 | moved, image clipped |
+| q4b | the same image in a div | sliced across pages 2 and 3 | runs off page 2 |
+| q4c | a cell starting with a 500pt image, with room for text only | the whole row moves | the whole row moves |
+| ct1 | `display: table-cell` divs, the middle one taller than a page | the same as a table | 32 blank pages, then clipped |
+| ct2 | the same, fits a fresh page | split in place | moved whole |
+| ct3 | `display: table-cell` divs with no table or row around them | side by side in an anonymous table | stacked one under the other |
+| g1 | a grid item taller than a page | the same as a table | moved and clipped, 31 lines lost |
+| g2 | a grid item that fits a fresh page | split in place | moved whole |
+| rs1 | a rowspan=2 cell taller than a page | splits, and row B lands partway down page 2 | blank page, clipped, row B lost |
+| rs2 | a rowspan=3 cell that fits a fresh page | split in place | moved whole |
+| rs3 | a tall cell in the second row of a rowspan group | splits | clipped |
+| rs4 | as rs2, with the rows set to avoid | the group moves whole | the group moves whole |
+
+
 
 - Every cell starts on the page where the row starts, including cells that fit easily.
 - On each page, the row is a "piece":
@@ -81,12 +129,18 @@ The pieces are made by flowing the cells, not by laying each cell out at full he
 - [ ] Build Chrome reference PDFs for every test below. Put the generator script in the repo (`Scryber.UnitLayouts/Plans/chrome/`) so the references can be rebuilt.
 - [ ] Find out how page numbers, counters, links and artefacts get their page (risk 1), and write down the answer here.
 - [ ] Confirm that pages stay open (risk 2).
-- [ ] Decide the open questions below.
+- [x] Decide the open questions (26 Nov, see Decisions).
+- [x] Check images, `display: table-cell`, grid and rowspan in Chrome (the table above).
+- [x] `break-inside: initial` now reads as `auto` (f4aecf13).
+- [ ] Confirm C1/C2 for CSS tables and grid.
+- [ ] Find why the rows above move with a row (bug 8, r3, r3d, r3g).
 
 ### Phase 1: never silent (small)
 
 - [ ] Add a warning wherever row content is clipped: the row base `Clip`, an explicit row height, or a cell with `overflow: hidden`.
 - [ ] Add a warning when a block is truncated because it is taller than its region.
+- [ ] Add a warning when an image is clipped at a page edge (rule I, until slicing is built).
+- [ ] Stop `display: table-cell` running away (bug 4): bound the pages, even before splitting works.
 - [ ] Write tests N1 to N4.
 
 ### Phase 2: avoid falls back to a split (about 1 day)
@@ -94,6 +148,7 @@ The pieces are made by flowing the cells, not by laying each cell out at full he
 - [ ] `LayoutEngineBase.MoveToNextRegion`, where `OverflowSplit.Never` moves the block (about line 2915): move once, and if the block is already at the top of a fresh region, split it.
 - [ ] Table: `CanSplitTable` / `MoveFullTableToNextRegion` get the same move-once rule.
 - [ ] Repeat the Tidewell repros c2c, c2e and c2f, and compare them with Chrome.
+- [ ] Rule P: a moved row no longer takes the rows above it (bug 8).
 - [ ] Write tests Avoid_01 to Avoid_08.
 
 ### Phase 3: splitting rows (3 to 5 days)
@@ -105,15 +160,16 @@ The pieces are made by flowing the cells, not by laying each cell out at full he
 - [ ] Final heights: fixed pieces, the last piece sized to the tallest cell, empty cell parts filled in.
 - [ ] Slice borders in both border models (`LayoutEngineTable_BorderModel`), and paint backgrounds on every piece.
 - [ ] Repeat the header rows above every piece, and place the footer rows after the last piece.
-- [ ] Write the tests in groups A to F, H and I, and N, except those marked phase 4.
+- [ ] Write the tests in groups A to F, H, I and K, except those marked phase 4.
 
 ### Phase 4: harder cases (2 to 3 days)
 
-- [ ] Rowspan groups taller than a page (`MovePreviousRows`, `LayoutEngineTable_RowSpanMarker`).
+- [ ] Rowspan groups taller than a page, rules O1 to O4 (`MovePreviousRows`, `GetRowspanGroupStart` and its TODO on chained groups, `LayoutEngineTable_RowSpanMarker`).
+- [ ] Slice images taller than a page across pieces (rule I).
 - [ ] `vertical-align: middle` and `bottom` in split cells, following Chrome.
 - [ ] Nested tables that split inside a split cell.
-- [ ] CSS grid and `display: table`.
-- [ ] Write the tests in group G, and the ones marked phase 4 (60, 79, 81, 82).
+- [ ] CSS grid and `display: table`, rules C1 and C2 (`LayoutEngineFlexGrid`, `LayoutEngineCSSTable`).
+- [ ] Write the tests in group G, the ones marked phase 4 (60, 79), and groups L, M and O.
 
 ### Phase 5: release
 
@@ -142,7 +198,7 @@ Use A4 at 20pt margins and Helvetica 12pt unless the test says otherwise.
 | 03 | MovedRow_HeaderRepeats | thead above the moved row |
 | 04 | ManySmallRows_PaginateAsBefore | 200 short rows, same pages as 9.11.0 |
 | 05 | TableAvoid_FitsFreshPage_MovesWhole | B1 for a table |
-| 06 | MovedRow_PreviousRowBehaviour | records today's "Row A goes too" until the open question is decided |
+| 06 | MovedRow_RowsAboveStay | rule P: r3, r3d and r3g leave the rows above on page 1 |
 | 07 | RowJustFitsExactly | a row exactly as tall as the space left is not moved |
 | 08 | RowOnePointTooTall_Moves | the boundary case for R2 |
 | 09 | FooterRowsStillAtEnd | tfoot placement unchanged |
@@ -174,7 +230,7 @@ Use A4 at 20pt margins and Helvetica 12pt unless the test says otherwise.
 | 25 | AutoRow_BoundExpression | `break-inside: {{model.split}}` |
 | 26 | AutoOnTable_RowsStillAvoid | auto on the table doesn't change the rows' default |
 | 27 | AvoidOnTable_AutoRows | the table moves once, then its auto rows split |
-| 28 | AutoRow_MinimumIsFirstLineOfEachCell | checks the A1 boundary |
+| 28 | AutoRow_MinimumIsFirstLineOfEachCell | checks the A1 boundary, including a cell that starts with an image (q4c) |
 | 29 | MixedAutoAndAvoidRows | each row follows its own setting |
 
 ### D. Mixed media cells (TableSplit_30 to 39)
@@ -182,7 +238,7 @@ Use A4 at 20pt margins and Helvetica 12pt unless the test says otherwise.
 | # | Test | Expect |
 |---|---|---|
 | 30 | ImageInCell_NotSliced | an image that doesn't fit the piece moves whole to the next piece |
-| 31 | ImageTallerThanPage_InCell | follows Chrome: scaled to fit or clipped with a warning |
+| 31 | ImageTallerThanPage_InCell | rule I: moves once, then sliced across pages like Chrome (q4a); clipped with a warning until phase 4 |
 | 32 | SvgInCell_NotSliced | the same for an inline `<svg>` |
 | 33 | TextImageText_OrderKept | order kept across pieces |
 | 34 | InlineImageInLine_LineMovesWhole | a line with a tall inline image moves as one line |
@@ -247,8 +303,8 @@ Use A4 at 20pt margins and Helvetica 12pt unless the test says otherwise.
 | # | Test | Expect |
 |---|---|---|
 | 80 | ColspanTallRow | a spanning cell splits |
-| 81 | RowspanGroupTallerThanPage | phase 4 |
-| 82 | RowspanIntoTallRow | phase 4 |
+| 81 | RowspanGroupTallerThanPage | see group O |
+| 82 | RowspanIntoTallRow | see group O |
 | 83 | BorderSeparateWithSpacing_Sliced | `border-collapse: separate` |
 | 84 | ExplicitRowHeightTallerThanPage | clips, with a warning (N) |
 | 85 | CellOverflowHidden | clips, with a warning (N) |
@@ -272,6 +328,85 @@ Use A4 at 20pt margins and Helvetica 12pt unless the test says otherwise.
 | 98 | NamedPageChangeMidRow | `@page` size changes across pieces |
 | 99 | LandscapePageSplit | a different page height |
 
+### L. Divs with display: table, table-row and table-cell (CSSTableSplit_01 to 20)
+
+These check that CSS tables flow the same way as `<table>` (rules C1 and C2).
+
+| # | Test | Expect |
+|---|---|---|
+| 01 | RowFitsSpaceLeft | R1 |
+| 02 | RowFitsFreshPage_MovesWhole | C1/R2 (Chrome ct2 splits in place) |
+| 03 | TallCell_MovesOnceThenSplits | R3, Chrome ct1. Today: 32 blank pages, then clipped |
+| 04 | ThreeCellsMiddleTall | the same pieces as TableSplit_11 |
+| 05 | RightCellRunsLongest | the same pieces as TableSplit_12 |
+| 06 | AutoRow_SplitsInPlace | A1, `break-inside: auto` on the row div |
+| 07 | AvoidOnTableDiv | B1/B2 for the `display: table` div |
+| 08 | LoneCellDivs_NoTableAround | Chrome ct3 puts them side by side; record Scryber's stacking and decide |
+| 09 | CellDivsWithoutRowDiv | the cells sit inside `display: table`, with no row |
+| 10 | HeaderGroupDivRepeats | `display: table-header-group` repeats above every piece |
+| 11 | FooterGroupDivAtEnd | `display: table-footer-group` |
+| 12 | CellDivWithImage | rule I |
+| 13 | CellDivWithInnerBlocks | the split falls between blocks; avoid blocks move |
+| 14 | CellDivWithNestedTable | a real `<table>` inside a cell div splits |
+| 15 | CellDivLargeFont | breaks fall on line boundaries |
+| 16 | CellDivBordersAndBackground | sliced and painted on every piece |
+| 17 | BorderCollapseOnTableDiv | both border models |
+| 18 | PageNumberInCellDiv | the right page (risk 1) |
+| 19 | CellDivInsideFlex | a CSS table inside a flex item |
+| 20 | MixedTableAndCellDivs | `<table>` rows and table-cell divs nested in each other |
+
+### M. CSS grid (GridSplit_01 to 20)
+
+The grid reuses the table engine (`LayoutEngineFlexGrid`), so it gets the same rules (C1 and C2).
+
+| # | Test | Expect |
+|---|---|---|
+| 01 | GridRowFitsSpaceLeft | R1 |
+| 02 | GridRowFitsFreshPage_MovesWhole | C1/R2 (Chrome g2 splits in place) |
+| 03 | GridItemTallerThanPage_MovesOnceThenSplits | R3, Chrome g1. Today: 31 lines lost |
+| 04 | ThreeColumnsMiddleTall | the same pieces as TableSplit_11 |
+| 05 | RightItemRunsLongest | the same pieces as TableSplit_12 |
+| 06 | GridItemsAuto_SplitInPlace | C2: every item in the row is set to auto |
+| 07 | OneItemAvoid_RowKeptTogether | C2: one avoid item keeps its row together |
+| 08 | ItemSpanningTwoRows_Tall | `grid-row: span 2`, rules O1 to O4 for grid |
+| 09 | ItemSpanningColumns_Tall | `grid-column: span 2` |
+| 10 | ExplicitRowTracks | a fixed `grid-template-rows` height clips, with a warning |
+| 11 | RowGapKeptAcrossPieces | `row-gap` above the next row, not at the top of a piece |
+| 12 | AutoFillColumnsSameOnEveryPiece | `repeat(auto-fill, ...)` columns the same on every page |
+| 13 | GridItemWithImage | rule I |
+| 14 | GridItemWithNestedTable | the nested table splits |
+| 15 | GridItemWithInnerBlocksAvoid | avoid blocks move to the next piece |
+| 16 | GridItemLargeFont | breaks fall on line boundaries |
+| 17 | AlignItemsInSplitRow | `align-items: center` / `end` in a split row, following Chrome |
+| 18 | GridInsideTableCell_Tall | a grid inside a splitting table cell |
+| 19 | NamedAreasTallArea | `grid-template-areas` with one tall area |
+| 20 | GridItemsFromEach | grid items from `{{#each}}`, one tall |
+
+### O. Overflowing rowspans (RowspanSplit_01 to 20)
+
+| # | Test | Expect |
+|---|---|---|
+| 01 | GroupFitsSpaceLeft | O1, unchanged |
+| 02 | GroupFitsFreshPage_MovesWhole | O2, Chrome rs2 and rs4 |
+| 03 | SpanCellTallerThanPage_NoRowLost | O3, Chrome rs1. Today: blank page, and row B is lost |
+| 04 | SpannedRowsShareTheExtraHeight | O3: where row B lands, compared with Chrome rs1 |
+| 05 | TallCellInSecondRowOfGroup | O4, Chrome rs3 |
+| 06 | Rowspan3_MiddleRowTall | O4 for the middle row |
+| 07 | GroupSpansThreePages | the spanning cell in three pieces |
+| 08 | ChainedRowspans | one rowspan starting inside another (the `GetRowspanGroupStart` TODO) |
+| 09 | GroupStartsNearPageBottom | only the first line fits |
+| 10 | RowspanWithColspan | a cell spanning rows and columns |
+| 11 | GroupFirstInTable_HeaderRepeats | thead above every piece |
+| 12 | GroupLastInTable_FooterAfter | tfoot after the last piece |
+| 13 | GroupRowsAuto | auto rows inside a group split in place |
+| 14 | GroupRowsAvoid_MovesWhole | the rs4 rule |
+| 15 | SpanCellWithImage | rule I in a spanning cell |
+| 16 | SpanCellWithNestedTable | a nested table in a spanning cell splits |
+| 17 | SpanCellVerticalAlignMiddle | following Chrome |
+| 18 | GroupAfterSplitRow | a rowspan group directly after a split row |
+| 19 | GroupFromEach | rows from `{{#each}}` with a rowspan |
+| 20 | RowAboveGroupStays | rule P still holds next to a group |
+
 ### J. Blocks set to avoid (Avoid_01 to 08)
 
 | # | Test | Expect |
@@ -294,11 +429,19 @@ Use A4 at 20pt margins and Helvetica 12pt unless the test says otherwise.
 | N3 | TruncatedBlock_Warns | a block taller than its region |
 | N4 | NoWarningWhenNothingClipped | no false alarms |
 
-That makes 110 tests: 9 + 10 + 10 + 10 + 10 + 15 + 10 + 10 + 10 + 8 + 4.
+That makes 170 tests:
 
-## Open questions
+- groups A to K: 110 (9 + 10 + 10 + 10 + 10 + 15 + 10 + 10 + 10 + 8 + 4)
+- groups L, M and O: 60 (20 each)
 
-1. **The previous row moving too.** When a row moves to the next page (R2), Scryber also takes the row above it, and Chrome doesn't. Is that intentional, a kind of orphan control, or should it match Chrome? Until this is decided, test 06 records today's behaviour.
-2. **The A1 minimum.** Chrome uses orphans (2 lines). Scryber has no `orphans`/`widows`, so the proposal is the first line of every cell that has content. Should that change if `orphans` is added later?
-3. **`break-inside: initial`.** The parser maps it to `Truncate` + `Never`. The CSS initial value is `auto`. Should it be fixed while we're here?
-4. **Images taller than a page in a cell (test 31).** Follow Chrome, which is to be checked in Phase 0.
+## Decisions (26 Nov 2026)
+
+1. **The row above moving too** is not intentional; it may be left over from the rowspan work. A moved row must not take the row above with it (rule P, test 06, bug 8).
+2. **Orphans.** If `orphans` and `widows` are added (issue #127), tables obey them too. Until then, the A1 minimum is the first line of every cell.
+3. **`break-inside: initial`** now reads as `auto`. Done in f4aecf13.
+4. **Images taller than a page.** Chrome moves the row, then slices the image across the pages without scaling it (q4a in a cell, q4b in a div). Scryber follows that: rule I, with a warning until slicing is built.
+
+## Still open
+
+- **C1/C2.** Should `display: table-row` divs and grid rows keep together by default like `<tr>` (the proposal, and what Scryber does today), or split in place like Chrome?
+- **ct3.** Should `display: table-cell` divs with no table around them sit side by side, as Chrome puts them in an anonymous table? Scryber stacks them today.
