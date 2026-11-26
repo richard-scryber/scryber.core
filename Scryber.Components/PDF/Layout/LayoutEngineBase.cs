@@ -2932,11 +2932,18 @@ namespace Scryber.PDF.Layout
             while (null != parent)
             {
                 var region = parent.CurrentRegion;
-                if (null == region || region.Contents.Count == 0 || region.Contents[0] != item)
+                if (null == region || region.Contents.Count == 0)
                     return false;
 
-                if (parent.Columns.Length > 1)
-                    return true; //first in a column
+                //A table row is the first in its table if only repeated header rows are above it
+                if (region.Contents[0] != item
+                    && !(parent.Engine is LayoutEngineTable table && table.HasOnlyRepeatedRowsBefore(item, region)))
+                    return false;
+
+                //First in a column that content flows into (CSS columns). The columns of a table row are its cells,
+                //and content does not flow between them - so the row itself must be at the top.
+                if (parent.Columns.Length > 1 && null != parent.ColumnOptions && parent.ColumnOptions.AutoFlow)
+                    return true;
 
                 item = parent;
                 parent = parent.Parent as PDFLayoutBlock;

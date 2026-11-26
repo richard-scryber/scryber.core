@@ -19,7 +19,6 @@ namespace Scryber.UnitLayouts
         /// </summary>
         public static readonly Dictionary<string, string> KnownToThrow = new Dictionary<string, string>()
         {
-            { "TableSplit_77_NestedTableWithImages", "Phase 3: 'the current item in this container has not been closed' when a nested table with images overflows a row" }
         };
 
         /// <summary>

@@ -112,14 +112,8 @@ namespace Scryber.PDF.Layout
                 reason = "the table clips its content";
             else if (!this.CanSplitTable() && !(_didmovefulltable || IsFirstInItsPageOrColumn(tableblock)))
                 reason = "the table should not split"; //it moves whole first (once); after that its rows split
-            else if (HasAvoidAncestorThatWouldMove(tableblock))
-                reason = "the table is in a block that should not split";
             else if (IsRowSpannedFromPreviousRow(index) || GetRowspanGroupEnd(index) != index)
                 reason = "it is in a rowspan group"; //phase 4
-            else if (this.IsNestedInATableCell())
-                reason = "the table is inside a cell of another table"; //phase 4
-            else if (ContainsTable(this.Table.Rows[index]))
-                reason = "it has a table inside it"; //phase 4
 
             if (null != reason)
             {
@@ -128,62 +122,6 @@ namespace Scryber.PDF.Layout
                 return false;
             }
             return true;
-        }
-
-        private bool? _isNestedInCell;
-
-        /// <summary>
-        /// True if this table is inside a cell of another table (or CSS table or grid).
-        /// </summary>
-        private bool IsNestedInATableCell()
-        {
-            if (!_isNestedInCell.HasValue)
-            {
-                bool nested = false;
-                IComponent parent = this.Table.Parent;
-                while (null != parent && !nested)
-                {
-                    nested = parent is TableCell;
-                    parent = parent.Parent;
-                }
-
-                //CSS tables and grids wrap loose content in cells of their own, which are not always its parent component
-                IPDFLayoutEngine engine = this.ParentEngine;
-                while (null != engine && !nested)
-                {
-                    nested = engine is LayoutEngineTable || engine is LayoutEngineTableCell;
-                    engine = engine.ParentEngine;
-                }
-                _isNestedInCell = nested;
-            }
-            return _isNestedInCell.Value;
-        }
-
-        /// <summary>
-        /// True if the component contains a table (or CSS table or grid) at any depth.
-        /// </summary>
-        private static bool ContainsTable(IComponent component)
-        {
-            if (component is IContainerComponent container && container.HasContent)
-            {
-                foreach (IComponent child in container.Content)
-                {
-                    if (child is TableGrid)
-                        return true;
-                    if (child is Panel panel)
-                    {
-                        Style applied = panel.GetAppliedStyle();
-                        DisplayMode display = applied.GetValue(StyleKeys.PositionDisplayKey, DisplayMode.Block);
-                        if (display == DisplayMode.InlineBlock)
-                            display = applied.GetValue(StyleKeys.PositionDisplayInsideKey, display);
-                        if (display == DisplayMode.Table || display == DisplayMode.FlexGrid)
-                            return true;
-                    }
-                    if (ContainsTable(child))
-                        return true;
-                }
-            }
-            return false;
         }
 
         /// <summary>
@@ -399,10 +337,20 @@ namespace Scryber.PDF.Layout
         {
             newPage = false;
             var split = _split;
-            if (null == split || split.InHook || split.Clipped || this.Context.IsMeasuring)
+            if (null == split || this.Context.IsMeasuring)
                 return false;
             if (block != split.Pieces[split.PieceIndex])
+            {
+                if (split.Pieces.Contains(block) && this.Context.ShouldLogDebug)
+                    this.Context.TraceLog.Add(TraceLevel.Debug, TableEngineLogCategory, "Overflow reached piece " + (split.Pieces.IndexOf(block) + 1) + " of row " + (split.RowIndex + 1) + ", but content is being laid out in piece " + (split.PieceIndex + 1));
                 return false;
+            }
+            if (split.InHook || split.Clipped)
+            {
+                if (this.Context.ShouldLogDebug)
+                    this.Context.TraceLog.Add(TraceLevel.Debug, TableEngineLogCategory, "Overflow of row " + (split.RowIndex + 1) + " not taken: " + (split.InHook ? "the row is already moving" : "the row is clipped"));
+                return false;
+            }
 
             //Content that does not fit an empty piece at the top of a page (a line or image taller than a page)
             //would only make another empty piece, and another. It stays where it is, clipped (and reported).
@@ -411,6 +359,11 @@ namespace Scryber.PDF.Layout
                 split.Clipped = true;
                 return false;
             }
+
+            //A block the table is in should not split, and is not at the top of its page (an avoid block, or the row of
+            //an outer table): it moves whole first, with this row in it, so let the overflow carry on up to it.
+            if (!split.IsSplit && !split.MovedWhole && block.Parent is PDFLayoutBlock tableBlock && HasAvoidAncestorThatWouldMove(tableBlock))
+                return false;
 
             split.InHook = true;
             try
@@ -453,19 +406,23 @@ namespace Scryber.PDF.Layout
         /// </summary>
         private bool IsRowAtTopOfItsPage(PDFLayoutBlock piece)
         {
-            PDFLayoutBlock table = piece.Parent as PDFLayoutBlock;
-            if (null == table)
-                return false;
+            return IsFirstInItsPageOrColumn(piece);
+        }
 
-            PDFLayoutRegion region = table.CurrentRegion;
+        /// <summary>
+        /// True if every item before the row block in the region is a repeated header row of this table
+        /// (so the row is, in effect, the first in its table). Used by LayoutEngineBase.IsFirstInItsPageOrColumn.
+        /// </summary>
+        internal bool HasOnlyRepeatedRowsBefore(PDFLayoutItem rowBlock, PDFLayoutRegion region)
+        {
             foreach (PDFLayoutItem item in region.Contents)
             {
-                if (item == piece)
-                    break;
+                if (item == rowBlock)
+                    return true;
                 if (!(item is PDFLayoutBlock other) || !IsRepeatingRow(other.Owner))
                     return false;
             }
-            return IsFirstInItsPageOrColumn(table);
+            return false;
         }
 
         private bool IsRepeatingRow(IComponent owner)
@@ -639,6 +596,9 @@ namespace Scryber.PDF.Layout
             PDFLayoutRegion origRegion = region;
             PDFLayoutBlock origBlock = innerBlock;
             int i = split.PieceIndex;
+
+            //The space this piece has now - it can have changed since it was opened, if a block it is in moved
+            split.PieceHeights[i] = piece.AvailableBounds.Height;
             bool hasNext = i + 1 < split.Pieces.Count;
 
             //A new piece can only be made from the last piece, which is on the last page.
@@ -649,17 +609,17 @@ namespace Scryber.PDF.Layout
             if (null != tomove)
                 (tomove.Parent as PDFLayoutBlock).CurrentRegion.RemoveLastItem();
 
-            //Close the cell's blocks in this piece, from the inside out
+            //Close the cell's blocks in this piece, from the inside out, adding each one's size to the region it is in.
+            //A block may already be closed (a nested table closes its grid before it moves on), but its size has not
+            //been added - as when moving to a new page (LayoutEnginePage.MoveToNextPage), add it anyway.
             var innerList = new List<PDFLayoutBlock>(inner); //outermost first
             for (int k = innerList.Count - 1; k >= 0; k--)
             {
                 PDFLayoutBlock child = innerList[k];
                 if (!child.IsClosed)
-                {
                     child.Close();
-                    PDFLayoutRegion parentRegion = (k == 0) ? piece.CurrentRegion : ((PDFLayoutBlock)child.Parent).CurrentRegion;
-                    parentRegion.AddToSize(child);
-                }
+                PDFLayoutRegion parentRegion = (k == 0) ? piece.CurrentRegion : ((PDFLayoutBlock)child.Parent).CurrentRegion;
+                parentRegion.AddToSize(child);
             }
 
             PDFLayoutBlock target;

@@ -339,6 +339,7 @@ namespace Scryber.PDF.Layout
                 this.BeginRowSplitState(row, index, rowStyle, rowpos, tableLevelStyles, this._rowblock, h);
 
             //Layout the inner cells
+            PDFLayoutPage rowStartPage = canSplit ? this._rowblock.GetLayoutPage() : null;
             Unit rowHeight;
             try
             {
@@ -351,6 +352,14 @@ namespace Scryber.PDF.Layout
                 throw;
             }
             bool wasSplit = canSplit && null != _split && _split.IsSplit;
+
+            //A block the table is in (an avoid block, or the row of an outer table) moved whole to a new page while
+            //this row was laid out, taking the table with it: the grid has the space of the new page now.
+            if (canSplit && !wasSplit && null != _split && !_split.MovedWhole && null != this._rowblock
+                && this._rowblock.GetLayoutPage() != rowStartPage)
+            {
+                this.AllCells.CurrentGrid.AvailableSpace = this.AllCells.CurrentGrid.TableBlock.AvailableBounds;
+            }
 
             //Refresh the reference to the current block (just in case)
             tableblock = this.AllCells.CurrentGrid.TableBlock;
@@ -2143,8 +2152,8 @@ namespace Scryber.PDF.Layout
             var parent = tableBlock.Parent as PDFLayoutBlock;
             while (null != parent && !(parent.Parent is PDFLayoutPage))
             {
-                if (null != parent.Columns && parent.Columns.Length > 1)
-                    return false; //a column can be moved to before any block is
+                if (null != parent.Columns && parent.Columns.Length > 1 && null != parent.ColumnOptions && parent.ColumnOptions.AutoFlow)
+                    return false; //a column can be moved to before any block is (not the cells of a table row)
                 if (parent.Position.Height.HasValue || parent.Position.MaximumHeight.HasValue)
                     return false; //a fixed height stops the overflow
                 if (parent.OverflowSplit == OverflowSplit.Never)
