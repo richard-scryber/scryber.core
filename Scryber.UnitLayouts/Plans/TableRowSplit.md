@@ -43,7 +43,7 @@ Every row starts out as `break-inside: avoid` through its base style, as now. A 
 
 - **P.** A row that moves to the next page never takes the rows above it with it. The only exception is the rows of its own rowspan group (O rules).
 
-**CSS tables and grid (proposed, to confirm):**
+**CSS tables and grid (decided 26 Nov, as Scryber does today):**
 
 - **C1.** A `display: table-row` div and a grid row follow the same rules as `<tr>`: they're kept together by default (R1 to R3), and `break-inside: auto` lets them split in place (A1, A2). Scryber already keeps both together today (ct2, g2), so existing templates don't reflow. Chrome splits them in place, as it does for every row that isn't set to avoid.
 - **C2.** For grid, the setting is read from the items in the row: if any item in the row is set to avoid, the row is kept together.
@@ -132,7 +132,7 @@ The pieces are made by flowing the cells, not by laying each cell out at full he
 - [x] Decide the open questions (26 Nov, see Decisions).
 - [x] Check images, `display: table-cell`, grid and rowspan in Chrome (the table above).
 - [x] `break-inside: initial` now reads as `auto` (f4aecf13).
-- [ ] Confirm C1/C2 for CSS tables and grid.
+- [x] Confirm C1/C2 for CSS tables and grid (26 Nov: yes, as Scryber does today).
 - [ ] Find why the rows above move with a row (bug 8, r3, r3d, r3g).
 
 ### Phase 1: never silent (small)
@@ -341,7 +341,7 @@ These check that CSS tables flow the same way as `<table>` (rules C1 and C2).
 | 05 | RightCellRunsLongest | the same pieces as TableSplit_12 |
 | 06 | AutoRow_SplitsInPlace | A1, `break-inside: auto` on the row div |
 | 07 | AvoidOnTableDiv | B1/B2 for the `display: table` div |
-| 08 | LoneCellDivs_NoTableAround | Chrome ct3 puts them side by side; record Scryber's stacking and decide |
+| 08 | LoneCellDivs_NoTableAround_StillStack | ct3: Scryber's stacking is kept, so existing layouts don't change |
 | 09 | CellDivsWithoutRowDiv | the cells sit inside `display: table`, with no row |
 | 10 | HeaderGroupDivRepeats | `display: table-header-group` repeats above every piece |
 | 11 | FooterGroupDivAtEnd | `display: table-footer-group` |
@@ -440,8 +440,5 @@ That makes 170 tests:
 2. **Orphans.** If `orphans` and `widows` are added (issue #127), tables obey them too. Until then, the A1 minimum is the first line of every cell.
 3. **`break-inside: initial`** now reads as `auto`. Done in f4aecf13.
 4. **Images taller than a page.** Chrome moves the row, then slices the image across the pages without scaling it (q4a in a cell, q4b in a div). Scryber follows that: rule I, with a warning until slicing is built.
-
-## Still open
-
-- **C1/C2.** Should `display: table-row` divs and grid rows keep together by default like `<tr>` (the proposal, and what Scryber does today), or split in place like Chrome?
-- **ct3.** Should `display: table-cell` divs with no table around them sit side by side, as Chrome puts them in an anonymous table? Scryber stacks them today.
+5. **C1/C2.** CSS-table rows and grid rows stay together by default, as Scryber does today, and `break-inside: auto` lets them split.
+6. **ct3.** Making sibling `display: table-cell` divs with no table around them act as a row (Chrome's anonymous table) would be good, but not if it breaks existing layouts. They keep stacking in this work. If it's built later, it has to be opt-in. It is not part of this branch.
