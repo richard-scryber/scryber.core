@@ -184,6 +184,33 @@ namespace Scryber.PDF.Layout
 
             #endregion
 
+            #region GetRowBlock(int rowIndex) + SetRowBlock(int rowIndex, PDFLayoutBlock block)
+
+            private Dictionary<int, PDFLayoutBlock> _rowPieces;
+
+            /// <summary>
+            /// Gets the block for the row at the index in this grid: the piece of the row in this grid,
+            /// if the row is split across grids, otherwise the row's own block.
+            /// </summary>
+            public PDFLayoutBlock GetRowBlock(int rowIndex)
+            {
+                if (null != _rowPieces && _rowPieces.TryGetValue(rowIndex, out PDFLayoutBlock piece))
+                    return piece;
+                return this[rowIndex].Block;
+            }
+
+            /// <summary>
+            /// Sets the piece of a split row that is in this grid.
+            /// </summary>
+            public void SetRowBlock(int rowIndex, PDFLayoutBlock piece)
+            {
+                if (null == _rowPieces)
+                    _rowPieces = new Dictionary<int, PDFLayoutBlock>();
+                _rowPieces[rowIndex] = piece;
+            }
+
+            #endregion
+
             #region internal PDFSize CalculateContentSize()
 
             internal Size CalculateContentSize()
@@ -192,11 +219,11 @@ namespace Scryber.PDF.Layout
                 Unit w = Unit.Zero;
                 for (int i = this.StartRowIndex; i <= this.EndRowIndex; i++)
                 {
-                    RowReference row = this[i];
-                    if (null != row.Block)
+                    PDFLayoutBlock block = this.GetRowBlock(i);
+                    if (null != block)
                     {
-                        h += row.Block.Height;
-                        w = Unit.Max(w, row.Block.Width);
+                        h += block.Height;
+                        w = Unit.Max(w, block.Width);
                     }
                 }
 

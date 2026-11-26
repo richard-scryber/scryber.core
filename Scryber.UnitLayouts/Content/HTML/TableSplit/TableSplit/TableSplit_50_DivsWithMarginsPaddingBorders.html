@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_50_DivsWithMarginsPaddingBorders</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td><div class="box">Block 1 1<br/>Block 1 2<br/>Block 1 3<br/>Block 1 4<br/>Block 1 5<br/>Block 1 6<br/>Block 1 7<br/>Block 1 8</div><div class="box">Block 2 1<br/>Block 2 2<br/>Block 2 3<br/>Block 2 4<br/>Block 2 5<br/>Block 2 6<br/>Block 2 7<br/>Block 2 8</div><div class="box">Block 3 1<br/>Block 3 2<br/>Block 3 3<br/>Block 3 4<br/>Block 3 5<br/>Block 3 6<br/>Block 3 7<br/>Block 3 8</div><div class="box">Block 4 1<br/>Block 4 2<br/>Block 4 3<br/>Block 4 4<br/>Block 4 5<br/>Block 4 6<br/>Block 4 7<br/>Block 4 8</div><div class="box">Block 5 1<br/>Block 5 2<br/>Block 5 3<br/>Block 5 4<br/>Block 5 5<br/>Block 5 6<br/>Block 5 7<br/>Block 5 8</div><div class="box">Block 6 1<br/>Block 6 2<br/>Block 6 3<br/>Block 6 4<br/>Block 6 5<br/>Block 6 6<br/>Block 6 7<br/>Block 6 8</div><div class="box">Block 7 1<br/>Block 7 2<br/>Block 7 3<br/>Block 7 4<br/>Block 7 5<br/>Block 7 6<br/>Block 7 7<br/>Block 7 8</div><div class="box">Block 8 1<br/>Block 8 2<br/>Block 8 3<br/>Block 8 4<br/>Block 8 5<br/>Block 8 6<br/>Block 8 7<br/>Block 8 8</div><div class="box">Block 9 1<br/>Block 9 2<br/>Block 9 3<br/>Block 9 4<br/>Block 9 5<br/>Block 9 6<br/>Block 9 7<br/>Block 9 8</div><div class="box">Block 10 1<br/>Block 10 2<br/>Block 10 3<br/>Block 10 4<br/>Block 10 5<br/>Block 10 6<br/>Block 10 7<br/>Block 10 8</div><div class="box">Block 11 1<br/>Block 11 2<br/>Block 11 3<br/>Block 11 4<br/>Block 11 5<br/>Block 11 6<br/>Block 11 7<br/>Block 11 8</div></td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

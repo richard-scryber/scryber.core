@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>Avoid_06_AvoidInMultiColumn</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div style="column-count: 2; column-gap: 20pt;"><div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20<br/>Intro 21<br/>Intro 22<br/>Intro 23<br/>Intro 24<br/>Intro 25<br/>Intro 26<br/>Intro 27<br/>Intro 28<br/>Intro 29<br/>Intro 30</div><div class="box" style="break-inside: avoid;">Keep 1<br/>Keep 2<br/>Keep 3<br/>Keep 4<br/>Keep 5<br/>Keep 6<br/>Keep 7<br/>Keep 8<br/>Keep 9<br/>Keep 10<br/>Keep 11<br/>Keep 12<br/>Keep 13<br/>Keep 14<br/>Keep 15<br/>Keep 16<br/>Keep 17<br/>Keep 18<br/>Keep 19<br/>Keep 20<br/>Keep 21<br/>Keep 22<br/>Keep 23<br/>Keep 24<br/>Keep 25<br/>Keep 26<br/>Keep 27<br/>Keep 28<br/>Keep 29<br/>Keep 30<br/>Keep 31<br/>Keep 32<br/>Keep 33<br/>Keep 34<br/>Keep 35<br/>Keep 36<br/>Keep 37<br/>Keep 38<br/>Keep 39<br/>Keep 40</div></div><div class="after">After the table</div>
+</body>
+</html>

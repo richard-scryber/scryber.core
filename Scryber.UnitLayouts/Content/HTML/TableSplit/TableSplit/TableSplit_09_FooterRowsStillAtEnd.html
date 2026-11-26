@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_09_FooterRowsStillAtEnd</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tfoot><tr><td>F1</td><td>F2</td><td>F3</td></tr></tfoot><tbody><tr><td>Row 1</td><td>b</td><td>c</td></tr><tr><td>Row 2</td><td>b</td><td>c</td></tr><tr><td>Row 3</td><td>b</td><td>c</td></tr><tr><td>Row 4</td><td>b</td><td>c</td></tr><tr><td>Row 5</td><td>b</td><td>c</td></tr><tr><td>Row 6</td><td>b</td><td>c</td></tr><tr><td>Row 7</td><td>b</td><td>c</td></tr><tr><td>Row 8</td><td>b</td><td>c</td></tr><tr><td>Row 9</td><td>b</td><td>c</td></tr><tr><td>Row 10</td><td>b</td><td>c</td></tr><tr><td>Row 11</td><td>b</td><td>c</td></tr><tr><td>Row 12</td><td>b</td><td>c</td></tr><tr><td>Row 13</td><td>b</td><td>c</td></tr><tr><td>Row 14</td><td>b</td><td>c</td></tr><tr><td>Row 15</td><td>b</td><td>c</td></tr><tr><td>Row 16</td><td>b</td><td>c</td></tr><tr><td>Row 17</td><td>b</td><td>c</td></tr><tr><td>Row 18</td><td>b</td><td>c</td></tr><tr><td>Row 19</td><td>b</td><td>c</td></tr><tr><td>Row 20</td><td>b</td><td>c</td></tr><tr><td>Row 21</td><td>b</td><td>c</td></tr><tr><td>Row 22</td><td>b</td><td>c</td></tr><tr><td>Row 23</td><td>b</td><td>c</td></tr><tr><td>Row 24</td><td>b</td><td>c</td></tr><tr><td>Row 25</td><td>b</td><td>c</td></tr><tr><td>Row 26</td><td>b</td><td>c</td></tr><tr><td>Row 27</td><td>b</td><td>c</td></tr><tr><td>Row 28</td><td>b</td><td>c</td></tr><tr><td>Row 29</td><td>b</td><td>c</td></tr><tr><td>Row 30</td><td>b</td><td>c</td></tr><tr><td>Row 31</td><td>b</td><td>c</td></tr><tr><td>Row 32</td><td>b</td><td>c</td></tr><tr><td>Row 33</td><td>b</td><td>c</td></tr><tr><td>Row 34</td><td>b</td><td>c</td></tr><tr><td>Row 35</td><td>b</td><td>c</td></tr><tr><td>Row 36</td><td>b</td><td>c</td></tr><tr><td>Row 37</td><td>b</td><td>c</td></tr><tr><td>Row 38</td><td>b</td><td>c</td></tr><tr><td>Row 39</td><td>b</td><td>c</td></tr><tr><td>Row 40</td><td>b</td><td>c</td></tr><tr><td>Row 41</td><td>b</td><td>c</td></tr><tr><td>Row 42</td><td>b</td><td>c</td></tr><tr><td>Row 43</td><td>b</td><td>c</td></tr><tr><td>Row 44</td><td>b</td><td>c</td></tr><tr><td>Row 45</td><td>b</td><td>c</td></tr><tr><td>Row 46</td><td>b</td><td>c</td></tr><tr><td>Row 47</td><td>b</td><td>c</td></tr><tr><td>Row 48</td><td>b</td><td>c</td></tr><tr><td>Row 49</td><td>b</td><td>c</td></tr><tr><td>Row 50</td><td>b</td><td>c</td></tr><tr><td>Row 51</td><td>b</td><td>c</td></tr><tr><td>Row 52</td><td>b</td><td>c</td></tr><tr><td>Row 53</td><td>b</td><td>c</td></tr><tr><td>Row 54</td><td>b</td><td>c</td></tr><tr><td>Row 55</td><td>b</td><td>c</td></tr><tr><td>Row 56</td><td>b</td><td>c</td></tr><tr><td>Row 57</td><td>b</td><td>c</td></tr><tr><td>Row 58</td><td>b</td><td>c</td></tr><tr><td>Row 59</td><td>b</td><td>c</td></tr><tr><td>Row 60</td><td>b</td><td>c</td></tr><tr><td>Row 61</td><td>b</td><td>c</td></tr><tr><td>Row 62</td><td>b</td><td>c</td></tr><tr><td>Row 63</td><td>b</td><td>c</td></tr><tr><td>Row 64</td><td>b</td><td>c</td></tr><tr><td>Row 65</td><td>b</td><td>c</td></tr><tr><td>Row 66</td><td>b</td><td>c</td></tr><tr><td>Row 67</td><td>b</td><td>c</td></tr><tr><td>Row 68</td><td>b</td><td>c</td></tr><tr><td>Row 69</td><td>b</td><td>c</td></tr><tr><td>Row 70</td><td>b</td><td>c</td></tr><tr><td>Row 71</td><td>b</td><td>c</td></tr><tr><td>Row 72</td><td>b</td><td>c</td></tr><tr><td>Row 73</td><td>b</td><td>c</td></tr><tr><td>Row 74</td><td>b</td><td>c</td></tr><tr><td>Row 75</td><td>b</td><td>c</td></tr><tr><td>Row 76</td><td>b</td><td>c</td></tr><tr><td>Row 77</td><td>b</td><td>c</td></tr><tr><td>Row 78</td><td>b</td><td>c</td></tr><tr><td>Row 79</td><td>b</td><td>c</td></tr><tr><td>Row 80</td><td>b</td><td>c</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

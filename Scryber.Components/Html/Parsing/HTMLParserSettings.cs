@@ -17,7 +17,7 @@ namespace Scryber.Html.Parsing
         /// </summary>
         public static readonly List<string> DefaultSkipOverTags = new List<string>(new string[] {
                                                                             "script", "style", "embed", "object", "head", "noframes", 
-                                                                            "noscript", "select", "input", "var", "video", "xml", "svg", "caption" });
+                                                                            "noscript", "select", "input", "var", "video", "xml", "svg" });
 
         /// <summary>
         /// The default set of known HTML Entities that are escpared in a file, but should be replaced by single characters in the parsed contents. Changes made to this collection will be applied to all default HTMLParserSettings

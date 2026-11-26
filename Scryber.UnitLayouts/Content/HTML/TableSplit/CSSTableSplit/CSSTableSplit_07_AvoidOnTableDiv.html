@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>CSSTableSplit_07_AvoidOnTableDiv</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20<br/>Intro 21<br/>Intro 22<br/>Intro 23<br/>Intro 24<br/>Intro 25<br/>Intro 26<br/>Intro 27<br/>Intro 28<br/>Intro 29<br/>Intro 30<br/>Intro 31<br/>Intro 32<br/>Intro 33<br/>Intro 34<br/>Intro 35<br/>Intro 36<br/>Intro 37<br/>Intro 38<br/>Intro 39<br/>Intro 40</div><div class="t" style="break-inside: avoid;"><div class="r"><div class="c">Row 1</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 2</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 3</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 4</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 5</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 6</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 7</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 8</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 9</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 10</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 11</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 12</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 13</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 14</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 15</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 16</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 17</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 18</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 19</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 20</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 21</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 22</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 23</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 24</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 25</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 26</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 27</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 28</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 29</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row 30</div><div class="c">b</div><div class="c">c</div></div></div><div class="after">After the table</div>
+</body>
+</html>

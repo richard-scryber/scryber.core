@@ -243,6 +243,12 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
+        /// <summary>
+        /// Set once a warning has been written that content in (or of) this block is clipped or lost,
+        /// so each block is reported once, not once per line.
+        /// </summary>
+        internal bool HasReportedLostContent { get; set; }
+
 
         /// <summary>
         /// Gets or sets the position of this block on the page
@@ -502,6 +508,9 @@ namespace Scryber.PDF.Layout
         {
             if (this.CurrentRegion != null && !this.CurrentRegion.IsClosed)
                 this.CurrentRegion.Close();
+
+            //Remember the open sizes, so the block can be re-entered (see ReOpenForLayout)
+            this.RecordOpenSizes();
            
             //If the owner is a page then we don't want to resize
             //as it's fixed.
@@ -530,6 +539,97 @@ namespace Scryber.PDF.Layout
         {
             this.IsClosed = false;
         }
+
+        /// <summary>
+        /// Makes the column (region) at the index the current region of this block, re-opening it if it was closed.
+        /// Used by the table engine to go back to a column of a row piece when the next cell is laid out.
+        /// </summary>
+        internal void SetCurrentColumn(int index)
+        {
+            if (null == this.Columns || index < 0 || index >= this.Columns.Length)
+                throw new ArgumentOutOfRangeException(nameof(index));
+
+            PDFLayoutRegion col = this.Columns[index];
+            if (col.IsClosed)
+                col.ReOpen(includeChildren: false);
+            this.CurrentRegion = col;
+        }
+
+        #region Re-entering a closed block - RecordOpenSizes() + ReOpenForLayout()
+
+        //The sizes of the block and its columns just before it was closed (and shrunk to fit its content)
+        private Size _openBlockSize;
+        private Size[] _openColumnSizes;
+        private bool _hasOpenSizes;
+
+        /// <summary>
+        /// Records the size of this block and its columns as they were while open, so that
+        /// ReOpenForLayout can give back the space that closing (and shrinking) took away.
+        /// Only the sizes are kept - not the positions, as a closed block can still be offset.
+        /// </summary>
+        private void RecordOpenSizes()
+        {
+            this._openBlockSize = this.TotalBounds.Size;
+            if (null != this.Columns)
+            {
+                if (null == this._openColumnSizes || this._openColumnSizes.Length != this.Columns.Length)
+                    this._openColumnSizes = new Size[this.Columns.Length];
+                for (int i = 0; i < this.Columns.Length; i++)
+                    this._openColumnSizes[i] = this.Columns[i].TotalBounds.Size;
+            }
+            this._hasOpenSizes = true;
+        }
+
+        /// <summary>
+        /// True if this block was closed after being laid out, and so can be re-opened with ReOpenForLayout.
+        /// </summary>
+        internal bool CanReOpenForLayout
+        {
+            get { return this.IsClosed && this._hasOpenSizes; }
+        }
+
+        /// <summary>
+        /// Re-opens a closed block so more content can be laid out in it: the block and its columns get back
+        /// the sizes they had before closing, and the current region is opened again (any line in it stays closed,
+        /// so new content starts on a new line). Returns the height the block had while closed - the height
+        /// that was added to its parent region - so the caller can take it off again.
+        /// </summary>
+        /// <remarks>Used when re-entering an earlier page (PDFLayoutDocument.ReEnter). When the block is closed
+        /// again it shrinks to fit its content, and the caller adds the new height to the parent region.</remarks>
+        internal Unit ReOpenForLayout()
+        {
+            if (!this.IsClosed)
+                throw new InvalidOperationException("The layout block " + this.ToString() + " is not closed, so cannot be re-opened");
+            if (!this._hasOpenSizes)
+                throw new InvalidOperationException("The layout block " + this.ToString() + " has no recorded open size, so cannot be re-opened");
+
+            Unit closedHeight = this.Height;
+
+            Rect total = this.TotalBounds;
+            total.Width = this._openBlockSize.Width;
+            total.Height = this._openBlockSize.Height;
+            this.TotalBounds = total;
+            this.Size = Size.Empty;
+
+            if (null != this.Columns && null != this._openColumnSizes)
+            {
+                for (int i = 0; i < this.Columns.Length && i < this._openColumnSizes.Length; i++)
+                {
+                    Rect col = this.Columns[i].TotalBounds;
+                    col.Width = this._openColumnSizes[i].Width;
+                    col.Height = this._openColumnSizes[i].Height;
+                    this.Columns[i].TotalBounds = col;
+                }
+            }
+
+            this.IsClosed = false;
+            if (null != this.CurrentRegion && this.CurrentRegion.IsClosed)
+                this.CurrentRegion.ReOpen(includeChildren: false);
+
+            return closedHeight;
+        }
+
+        #endregion
 
         #region public virtual void InitRegions(PDFRect totalbounds, PDFPositionOptions position, PDFColumnOptions columns, PDFUnit alley)
 
@@ -1535,7 +1635,9 @@ namespace Scryber.PDF.Layout
             this._avail.Height = height;
             if (includeChildren && null != this.Columns)
             {
+                //The columns sit inside the margins and the padding, as InitRegions sets them up
                 height -= this.Position.Margins.Top + this.Position.Margins.Bottom;
+                height -= this.Position.Padding.Top + this.Position.Padding.Bottom;
 
                 foreach (PDFLayoutRegion region in this.Columns)
                 {

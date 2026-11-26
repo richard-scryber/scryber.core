@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>CSSTableSplit_08_LoneCellDivs_NoTableAround_StillStack</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20<br/>Intro 21<br/>Intro 22<br/>Intro 23<br/>Intro 24<br/>Intro 25<br/>Intro 26<br/>Intro 27<br/>Intro 28<br/>Intro 29<br/>Intro 30<br/>Intro 31<br/>Intro 32<br/>Intro 33<br/>Intro 34<br/>Intro 35<br/>Intro 36<br/>Intro 37<br/>Intro 38<br/>Intro 39<br/>Intro 40</div><div class="c">Lone 1<br/>Lone 2<br/>Lone 3<br/>Lone 4<br/>Lone 5<br/>Lone 6<br/>Lone 7<br/>Lone 8<br/>Lone 9<br/>Lone 10<br/>Lone 11<br/>Lone 12<br/>Lone 13<br/>Lone 14<br/>Lone 15<br/>Lone 16<br/>Lone 17<br/>Lone 18<br/>Lone 19<br/>Lone 20<br/>Lone 21<br/>Lone 22<br/>Lone 23<br/>Lone 24<br/>Lone 25<br/>Lone 26<br/>Lone 27<br/>Lone 28<br/>Lone 29<br/>Lone 30<br/>Lone 31<br/>Lone 32<br/>Lone 33<br/>Lone 34<br/>Lone 35<br/>Lone 36<br/>Lone 37<br/>Lone 38<br/>Lone 39<br/>Lone 40<br/>Lone 41<br/>Lone 42<br/>Lone 43<br/>Lone 44<br/>Lone 45<br/>Lone 46<br/>Lone 47<br/>Lone 48<br/>Lone 49<br/>Lone 50<br/>Lone 51<br/>Lone 52<br/>Lone 53<br/>Lone 54<br/>Lone 55<br/>Lone 56<br/>Lone 57<br/>Lone 58<br/>Lone 59<br/>Lone 60<br/>Lone 61<br/>Lone 62<br/>Lone 63<br/>Lone 64<br/>Lone 65<br/>Lone 66<br/>Lone 67<br/>Lone 68<br/>Lone 69<br/>Lone 70<br/>Lone 71<br/>Lone 72<br/>Lone 73<br/>Lone 74<br/>Lone 75<br/>Lone 76<br/>Lone 77<br/>Lone 78<br/>Lone 79<br/>Lone 80<br/>Lone 81<br/>Lone 82<br/>Lone 83<br/>Lone 84<br/>Lone 85<br/>Lone 86<br/>Lone 87<br/>Lone 88<br/>Lone 89<br/>Lone 90</div><div class="c">Next 1<br/>Next 2<br/>Next 3<br/>Next 4<br/>Next 5</div><div class="after">After the table</div>
+</body>
+</html>
