@@ -314,6 +314,7 @@ add(G, "ImageFit_03_AtTopOfPage_NoHeight_ShrinksInPlace", f'<div><img src="{TALL
 add(G, "ImageFit_04_InSplitCellAfterText_Shrinks", intro(10) + table([row(L("Text", 30) + f'<br/><img src="{TALL}"/><br/>' + L("More", 5), "b", "c"), AFTER3], HEAD3) + AFTER, chrome=False, why=WHY_FIT)
 add(G, "ImageFit_05_InBlock_ExplicitHeight_Clipped", intro(10) + f'<div><img src="{IMG}" style="height: 1100pt; width: 200pt;"/></div>' + AFTER, chrome=False, why=WHY_FIT)
 add(G, "ImageFit_06_InCell_ExplicitHeight_Clipped", intro(10) + table([row("Left", f'<img src="{IMG}" style="height: 1100pt; width: 200pt;"/>', "Right"), AFTER3]) + AFTER, chrome=False, why=WHY_FIT)
+add(G, "ImageFit_08_BeyondMinimumScale_Clipped", intro(10) + '<div><img src="../../../Images/tall-strip-4000.jpg"/></div>' + AFTER, chrome=False, why="Fitting a 4000pt image to an 802pt page would scale it to 0.2, below the default minimum scale reduction (0.249): it keeps its size, is clipped, and is reported")
 add(G, "ImageFit_07_FitsFreshPage_MovesNotShrunk", intro(40) + f'<div><img src="{IMG}" style="width: 400pt;"/></div>' + AFTER, chrome=False, why="An image that fits a fresh page moves there at its own size")
 
 G = "RowspanSplit"
