@@ -13,6 +13,7 @@ using Scryber.Expressive.Functions.Statistical;
 using Scryber.Expressive.Functions.Coalesce;
 using Scryber.Expressive.Functions.String;
 using Scryber.Expressive.Functions.CSS;
+using Scryber.Expressive.Functions.Image;
 
 namespace Scryber.Binding
 {
@@ -34,6 +35,7 @@ namespace Scryber.Binding
             _all.Add(new DecimalFunction());
             _all.Add(new DoubleFunction());
             _all.Add(new IntegerFunction());
+            _all.Add(new IntFunction()); //Just a short name integer => int
             _all.Add(new LongFunction());
             _all.Add(new StringFunction());
             _all.Add(new BoolFunction());
@@ -94,6 +96,9 @@ namespace Scryber.Binding
             _all.Add(new InFunction());
             _all.Add(new IndexFunction());
             _all.Add(new AtIndexFunction());
+            _all.Add(new AtFirstFunction());
+            _all.Add(new AtLastFunction());
+            _all.Add(new AtKeyFunction());
             _all.Add(new IfErrorFunction());
 
             // Relational
@@ -106,6 +111,7 @@ namespace Scryber.Binding
             //coalesce
             _all.Add(new CollectFunction());
             _all.Add(new ReverseFunction());
+            _all.Add(new KeysFunction());
             _all.Add(new EachFunction());
             _all.Add(new EachOfFunction());
             _all.Add(new SortByFunction());
@@ -146,6 +152,9 @@ namespace Scryber.Binding
             _all.Add(new VarFunction());
             _all.Add(new CalcFunction());
             _all.Add(new RGBFunction());
+
+            //image
+            _all.Add(new MetaFunction());
 
             _all.Add(new EvalFunction());
         }

@@ -444,7 +444,9 @@ namespace Scryber.PDF.Layout
                     rect.X = currWidth;
                     blockRun.Region.TotalBounds = rect;
 
-                    if (blockRun.PositionOptions.VAlign.HasValue)
+                    //baseline is the default for the line, so only another alignment changes it
+                    //(otherwise a baseline item after a top aligned one moves the line content down)
+                    if (blockRun.PositionOptions.VAlign.HasValue && blockRun.PositionOptions.VAlign.Value != VerticalAlignment.Baseline)
                         valign = blockRun.PositionOptions.VAlign.Value;
 
                     //only take baseline into account if we are baseline aligned (inline block default)).
@@ -469,7 +471,8 @@ namespace Scryber.PDF.Layout
                     isComplex = true;
 
                     //any component valign is for the component, not the outer line.
-                    if (compRun.PositionOptions.VAlign.HasValue) // && !valign.HasValue)
+                    //baseline is the default, so only another alignment changes the line
+                    if (compRun.PositionOptions.VAlign.HasValue && compRun.PositionOptions.VAlign.Value != VerticalAlignment.Baseline)
                         valign = compRun.PositionOptions.VAlign.Value;
 
                     if (!compRun.PositionOptions.VAlign.HasValue ||
@@ -489,7 +492,8 @@ namespace Scryber.PDF.Layout
                 {
                     isComplex = true;
 
-                    if (xobjRun.PositionOptions.VAlign.HasValue) // && !valign.HasValue)
+                    //baseline is the default, so only another alignment changes the line
+                    if (xobjRun.PositionOptions.VAlign.HasValue && xobjRun.PositionOptions.VAlign.Value != VerticalAlignment.Baseline)
                         valign = xobjRun.PositionOptions.VAlign.Value;
 
                     //pick the first vertical alignment for the line - mirrors the
@@ -723,7 +727,7 @@ namespace Scryber.PDF.Layout
                     {
                         var prev = spacer.PreviousNewLine;
                         var offset = prev.NewLineOffset;
-                        var btob = prev.Line.BaseLineToBottom;
+                        var btob = GetBaseLineToBottom(prev);
 
                         // if (hasBaseLineComponents)
                         //     btob += ((prev.TextOptions.GetLineHeight() - prev.TextOptions.GetSize()) / 2) +
@@ -853,6 +857,25 @@ namespace Scryber.PDF.Layout
                 }
 
             }
+        }
+
+        /// <summary>
+        /// Gets the space below the baseline of the line a new line run ends.
+        /// A line that only carries on text from an earlier line (it starts with the spacer after a return and
+        /// has no text begin or end) never sets its BaseLineToBottom, so this is worked out from the text options
+        /// of the return - half the leading plus the descender - as AddRun does for a text begin.
+        /// </summary>
+        private static Unit GetBaseLineToBottom(PDFTextRunNewLine newLine)
+        {
+            var line = newLine.Line;
+            if (line.BaseLineToBottom > Unit.Zero || null == newLine.TextOptions)
+                return line.BaseLineToBottom;
+
+            var options = newLine.TextOptions;
+            var ascent = options.GetAscent();
+            var descent = options.GetDescender();
+            var halfLead = (options.GetLineHeight() - (ascent + descent)) / 2;
+            return halfLead + descent;
         }
 
         private bool PrevLineIsTextReturn(out PDFTextRunNewLine prev)

@@ -24,6 +24,7 @@ using Scryber.Styles;
 using Scryber.Text;
 using Scryber.PDF.Resources;
 using Scryber.Drawing;
+using Scryber.PDF.Graphics;
 using Scryber.Components;
 
 namespace Scryber.PDF.Layout
@@ -308,6 +309,7 @@ namespace Scryber.PDF.Layout
 
             Unit lastwidth = Unit.Zero;
             int index = 0;
+            this._atWordStart = this.IsAtWordStartOnCurrentLine();
             while (this.Reader.Read())
             {
                 switch (this.Reader.OpType)
@@ -323,6 +325,7 @@ namespace Scryber.PDF.Layout
 
                     case PDFTextOpType.TextContent:
                         string chars = (this.Reader.Value as PDFTextDrawOp).Characters;
+                        chars = this.ApplyTextTransform(chars);
                         if (index == 0)
                             chars = OptionallyRemoveWhiteSpaceInLayout(chars);
                         if (!string.IsNullOrEmpty(chars))
@@ -379,9 +382,13 @@ namespace Scryber.PDF.Layout
                 inset = line.Width;
             else if (this.TextRenderOptions.FirstLineInset.HasValue && (this.Position.DisplayMode != DisplayMode.Inline || started))
             {
-                inset += this.TextRenderOptions.FirstLineInset.Value;
+                //A negative (hanging) indent is only for the first line, so text that starts after a line break begins at the edge
+                bool afterLineBreak = started && line.Region.Contents.Count > 1;
+                if (this.TextRenderOptions.FirstLineInset.Value > Unit.Zero || !afterLineBreak)
+                    inset += this.TextRenderOptions.FirstLineInset.Value;
 
-                if (inset > 0)
+                //A negative inset also needs the spacer, so the following lines are offset back to the edge of the content
+                if (inset != Unit.Zero)
                 {
                     PDFTextRunSpacer spacer = new PDFTextRunSpacer(inset, 1, line, null, null);
                     line.AddRun(spacer);
@@ -551,7 +558,11 @@ namespace Scryber.PDF.Layout
 
             Unit inset;
             if (hardReturn)
+            {
                 inset = this.TextRenderOptions.GetFirstLineInset();
+                if (inset < Unit.Zero) //a negative (hanging) indent is only for the first line, so the line after a return starts at the edge
+                    inset = Unit.Zero;
+            }
             else
                 inset = Unit.Zero;
 
@@ -652,6 +663,65 @@ namespace Scryber.PDF.Layout
 
         public static char[] WhiteSpaceChars = new char[] { ' ', '\r', '\n', '\t', '\x00a0', '\x0085' };
 
+        //Tracks if the previous character was whitespace across text operations, for capitalizing words.
+        private bool _atWordStart = true;
+
+        /// <summary>
+        /// Applies the text-transform of the text options to the characters. 
+        /// </summary>
+        private string ApplyTextTransform(string chars)
+        {
+            if (string.IsNullOrEmpty(chars))
+                return chars;
+
+            switch (this.TextRenderOptions.TextTransform)
+            {
+                case Scryber.Text.TextTransform.Uppercase:
+                    return chars.ToUpperInvariant();
+
+                case Scryber.Text.TextTransform.Lowercase:
+                    return chars.ToLowerInvariant();
+
+                case Scryber.Text.TextTransform.Capitalize:
+                    var builder = new System.Text.StringBuilder(chars.Length);
+                    foreach (var c in chars)
+                    {
+                        if (char.IsWhiteSpace(c))
+                        {
+                            this._atWordStart = true;
+                            builder.Append(c);
+                        }
+                        else if (this._atWordStart)
+                        {
+                            builder.Append(char.ToUpperInvariant(c));
+                            this._atWordStart = false;
+                        }
+                        else
+                            builder.Append(c);
+                    }
+                    return builder.ToString();
+
+                default:
+                    return chars;
+            }
+        }
+
+        /// <summary>
+        /// Checks the previous text on the current line, so a word continues across inline elements (e.g. for capitalize)
+        /// </summary>
+        private bool IsAtWordStartOnCurrentLine()
+        {
+            if (this.TextRenderOptions.TextTransform != Scryber.Text.TextTransform.Capitalize || null == this.CurrentLine)
+                return true;
+
+            for (var i = this.CurrentLine.Runs.Count - 1; i >= 0; i--)
+            {
+                if (this.CurrentLine.Runs[i] is PDFTextRunCharacter chars && !string.IsNullOrEmpty(chars.Characters))
+                    return char.IsWhiteSpace(chars.Characters[chars.Characters.Length - 1]);
+            }
+            return true;
+        }
+
         private string OptionallyRemoveWhiteSpaceInLayout(string chars)
         {
             if (this.CurrentLine != null)
@@ -695,6 +765,115 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
+        #region text-overflow
+
+        //The width used when measuring text that does not wrap (as in the graphics measuring)
+        private const double UnboundedLineWidth = 500000;
+
+        /// <summary>
+        /// Returns true if the text does not wrap and needs to be cut to fit the line. That is if there is overflow text (e.g. an ellipsis)
+        /// and the block hides its overflow (overflow: hidden or clip), or the block truncates its overflow (overflow: hidden),
+        /// where the text is cut back to the last word that fits, as lines that overflow vertically are removed.
+        /// </summary>
+        private bool ShouldReplaceOverflowedText()
+        {
+            if (this.TextRenderOptions.WrapText != WordWrap.NoWrap)
+                return false;
+
+            var block = this.CurrentLine.Region.GetParentBlock();
+            if (null == block)
+                return false;
+
+            var action = block.Position.OverflowAction;
+            if (string.IsNullOrEmpty(this.TextRenderOptions.OverflowText))
+                return action == OverflowAction.Truncate;
+            else
+                return action == OverflowAction.Clip || action == OverflowAction.Truncate;
+        }
+
+        /// <summary>
+        /// If the characters are wider than the space available on the line, then they are shortened and the overflow text added instead.
+        /// Returns false if they fit (or there is not a known width), so should be laid out as normal.
+        /// </summary>
+        private bool TryAddCharactersWithOverflowText(string chars, out Unit width)
+        {
+            width = Unit.Zero;
+
+            PDFLayoutLine line = this.CurrentLine;
+            Unit availW = line.AvailableWidth;
+            Unit availH = line.Region.AvailableHeight;
+            Unit lineheight = this.TextRenderOptions.GetLineHeight();
+
+            if (availH < lineheight)
+                availH = lineheight;
+
+            //an unbounded line (e.g. an inline block without a width) cannot overflow
+            if (availW.PointsValue <= 0 || availW.PointsValue >= UnboundedLineWidth / 2)
+                return false;
+
+            var measured = this.MeasureString(availH, availW, chars, 0, out int allFitted, out char? appendChar);
+            if (measured.Width <= availW)
+                return false;
+
+            var overflow = this.TextRenderOptions.OverflowText;
+
+            if (string.IsNullOrEmpty(overflow))
+                return this.AddCharactersToLastFittingWord(chars, availW, availH, lineheight, out width);
+
+            var overflowWidth = this.MeasureString(availH, new Unit(UnboundedLineWidth, PageUnits.Points), overflow, 0, out int overflowFitted, out char? overflowAppend).Width;
+
+            string final;
+            if (overflowWidth > availW)
+            {
+                //not even the overflow text will fit
+                return true; //nothing is added
+            }
+
+            //measure how many characters fit in the space less the overflow text, allowing a split at any character
+            var options = this.TextRenderOptions.Clone();
+            options.WrapText = WordWrap.Character;
+            options.HyphenationStrategy = new PDFHyphenationStrategy(null, null, 1, 1, 1);
+
+            var target = availW - overflowWidth;
+            int fitted = 0;
+            if (target > Unit.Zero)
+                this.Context.Graphics.MeasureString(chars, 0, new Size(target, availH), options, out fitted, out char? ignored);
+
+            final = fitted > 0 ? chars.Substring(0, fitted).TrimEnd() + overflow : overflow;
+
+            var finalWidth = this.MeasureString(availH, new Unit(UnboundedLineWidth, PageUnits.Points), final, 0, out int finalFitted, out char? finalAppend).Width;
+            this.AddCharactersToCurrentLine(new Size(finalWidth, lineheight), final);
+            width = finalWidth;
+            return true;
+        }
+
+        /// <summary>
+        /// Adds the characters up to the last word that fits on the line, dropping the rest (as for overflow: hidden).
+        /// If the first word is wider than the line, it is cut at the last character that fits, as a wrapping line would be.
+        /// </summary>
+        private bool AddCharactersToLastFittingWord(string chars, Unit availW, Unit availH, Unit lineheight, out Unit width)
+        {
+            var options = this.TextRenderOptions.Clone();
+            options.WrapText = WordWrap.Word;
+            options.HyphenationStrategy = null;
+
+            int fitted = 0;
+            this.Context.Graphics.MeasureString(chars, 0, new Size(availW, availH), options, out fitted, out char? ignored);
+
+            var final = fitted > 0 ? chars.Substring(0, fitted).TrimEnd() : string.Empty;
+            width = Unit.Zero;
+
+            if (final.Length > 0)
+            {
+                var finalWidth = this.MeasureString(availH, new Unit(UnboundedLineWidth, PageUnits.Points), final, 0, out int finalFitted, out char? finalAppend).Width;
+                this.AddCharactersToCurrentLine(new Size(finalWidth, lineheight), final);
+                width = finalWidth;
+            }
+            return true;
+        }
+
+        #endregion
+
         #region protected virtual PDFUnit AddCharacters(string chars)
 
         /// <summary>
@@ -703,7 +882,10 @@ namespace Scryber.PDF.Layout
         protected virtual Unit AddCharacters(string chars)
         {
             this.AssertCurrentLine();
-           
+
+            //Text that does not wrap, in a block that clips, can have the end replaced with an ellipsis (text-overflow)
+            if (this.ShouldReplaceOverflowedText() && this.TryAddCharactersWithOverflowText(chars, out Unit overflowWidth))
+                return overflowWidth;
 
             Unit lineheight = this.TextRenderOptions.GetLineHeight();
             int offset = 0;
@@ -762,7 +944,10 @@ namespace Scryber.PDF.Layout
                     this.AddSoftReturn(0);
                     if (!zeros.AssertIncrement(this.Context))
                         return Unit.Zero;
-                    
+
+                    //a space that did not fit at the end of the line is not carried to the start of the new line (as the space of a word that wraps)
+                    while (offset < chars.Length && char.IsWhiteSpace(chars, offset))
+                        offset++;
                 }
                 else if (fitted + offset == chars.Length) // everything fitted on the line
                 {
@@ -786,6 +971,27 @@ namespace Scryber.PDF.Layout
                     
                     if(char.IsWhiteSpace(chars, 0))
                         chars = chars.TrimStart();
+                }
+                else if (ShouldKeepWordWhole(chars, offset, fitted, appendChar)) //a word longer than the line overflows it
+                {
+                    zeros.Reset();
+
+                    int end = offset + fitted;
+                    while (end < chars.Length && !char.IsWhiteSpace(chars, end))
+                        end++;
+
+                    string word = chars.Substring(offset, end - offset);
+                    measured = this.MeasureString(availH, new Unit(UnboundedLineWidth, PageUnits.Points), word, 0, out int wordFitted, out char? wordAppend);
+                    required = new Size(measured.Width, lineheight);
+
+                    this.AddCharactersToCurrentLine(required, word);
+                    offset = end;
+
+                    while (offset < chars.Length && char.IsWhiteSpace(chars, offset))
+                        offset++;
+
+                    if (offset < chars.Length)
+                        this.AddSoftReturn(measured.Width);
                 }
                 else //partial fit
                 {
@@ -898,6 +1104,28 @@ namespace Scryber.PDF.Layout
         }
 
         #endregion
+
+        /// <summary>
+        /// Returns true if the fitted characters would break the first word on an empty line, and the word should
+        /// instead be kept whole and overflow the line - as overflow-wrap is normal and the text does not break on characters or hyphenate.
+        /// </summary>
+        private bool ShouldKeepWordWhole(string chars, int start, int count, char? appendChar)
+        {
+            if (appendChar.HasValue || count <= 0 || start + count >= chars.Length)
+                return false;
+
+            var wrap = this.TextRenderOptions.OverflowWrap;
+            if (wrap.HasValue && wrap.Value != OverflowWrap.Normal)
+                return false;
+
+            if (!CanSplitOnWordsOnly())
+                return false;
+
+            if (char.IsWhiteSpace(chars, start + count) || char.IsWhiteSpace(chars, start + count - 1) || chars[start + count - 1] == '-')
+                return false;
+
+            return IsEmptyLine();
+        }
 
         #region private bool IsBrokenInWord(string chars, int start, int count)
 

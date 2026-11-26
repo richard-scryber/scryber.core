@@ -46,7 +46,8 @@ namespace Scryber.Components
     [PDFRemoteParsableComponent("Document-Ref")]
     [PDFJSConvertor("scryber.studio.design.convertors.pdf_document")]
     public partial class Document : ContainerComponent, IDocument, IPDFViewPortComponent, IRemoteComponent, IStyledComponent,
-                                                      ITemplateParser, IParsedDocument, IControlledComponent, IResourceRequester
+                                                      ITemplateParser, IParsedDocument, IControlledComponent, IResourceRequester,
+                                                      IImageMetadataResolver
     {
         //
         // events
@@ -2737,6 +2738,7 @@ namespace Scryber.Components
         {
             context.Compression = this.RenderOptions.Compression;
             context.Conformance = this.ConformanceMode;
+            context.SubsetEmbeddedFonts = this.RenderOptions.SubsetEmbeddedFonts;
 
         }
 
@@ -2865,6 +2867,48 @@ namespace Scryber.Components
                     throw;
             }
         }
+
+        #region IImageMetadataResolver
+
+        /// <summary>
+        /// Backs the meta() expression function - resolves (loading and caching via the same
+        /// path as an &lt;img src="..."&gt; would, so it works whether or not the image is also
+        /// displayed elsewhere in the document) the EXIF metadata for an image by path. Silently
+        /// returns false rather than throwing for a missing file, unsupported format, or an image
+        /// that simply has no EXIF data - meta() failing shouldn't be able to break the rest of
+        /// document generation.
+        /// </summary>
+        bool IImageMetadataResolver.TryGetImageMetadata(string path, out ImageEXIFMap metadata)
+        {
+            metadata = null;
+
+            if (string.IsNullOrEmpty(path))
+                return false;
+
+            try
+            {
+                var xobj = this.LoadImageData(this, path);
+                var imgData = xobj?.ImageData;
+
+                //Path-based loading goes through Document's IResourceRequester/RemoteRequests
+                //machinery (unlike raw-byte loading), which - even with the default Immediate
+                //ExecMode fulfilling it synchronously - wraps the real ImageData in an
+                //ImageDataProxy. ExifMetadata lives on the real, inner image, not the proxy
+                //itself (which never has it set), so it needs one more unwrap.
+                if (imgData is Scryber.Imaging.ImageDataProxy proxy)
+                    imgData = proxy.ImageData;
+
+                metadata = imgData?.ExifMetadata;
+                return null != metadata;
+            }
+            catch (Exception ex)
+            {
+                this.TraceLog.Add(TraceLevel.Warning, "Document", "Could not resolve image metadata for '" + path + "': " + ex.Message);
+                return false;
+            }
+        }
+
+        #endregion
 
 
         //private static readonly Regex whiteSpace = new Regex(@"\s+");
@@ -3419,7 +3463,7 @@ namespace Scryber.Components
                 loadtype, log, monitor, controller);
         }
 
-        public static ParserSettings CreateParserSettings(string templatePath = "", ParserConformanceMode mode =  ParserConformanceMode.Strict, object controller = null)
+        public static ParserSettings CreateParserSettings(string templatePath = "", ParserConformanceMode mode =  ParserConformanceMode.Lax, object controller = null)
         {
             ReferenceChecker checker = new ReferenceChecker(templatePath);
             return CreateParserSettings(checker.Resolver, mode, controller);
@@ -3437,7 +3481,7 @@ namespace Scryber.Components
             return DoCreateParserSettings(resolver, null, conformance, loadtype, log, perfmon, controller);
         }
         
-        public static ParserSettings CreateParserSettingsAsync(string templatePath = "", ParserConformanceMode mode =  ParserConformanceMode.Strict, object controller = null)
+        public static ParserSettings CreateParserSettingsAsync(string templatePath = "", ParserConformanceMode mode =  ParserConformanceMode.Lax, object controller = null)
         {
             ReferenceChecker checker = new ReferenceChecker(templatePath);
             return CreateParserSettingsAsync(checker.ResolverAsync, mode, controller);
@@ -3985,6 +4029,61 @@ namespace Scryber.Components
 
         #endregion
 
+        #region public static Document ParseDocument(reader or stream, path, type, ParserSettings)
+
+        private static Document AssertParsedIsDocument(IComponent parsed)
+        {
+            if (!(parsed is Document))
+                throw new InvalidCastException(String.Format(Errors.CannotConvertObjectToType, parsed.GetType(), typeof(Document)));
+
+            return parsed as Document;
+        }
+
+        /// <summary>
+        /// Parses a <see cref="TextReader"/> with the xml or xhtml content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="reader">The text reader to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static Document ParseDocument(System.IO.TextReader reader, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = Parse(path, reader, type, settings.Resolver, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
+        /// <summary>
+        /// Parses a <see cref="Stream"/> with the xml or xhtml content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="stream">The stream to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static Document ParseDocument(System.IO.Stream stream, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = Parse(path, stream, type, settings.Resolver, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
+
+        #endregion
+
         #region public static Document ParseDocument(System.Xml.XmlReader reader, string path, ParseSourceType type)
 
         /// <summary>
@@ -4140,6 +4239,53 @@ namespace Scryber.Components
 
             return doc;
         }
+
+        #endregion
+
+        #region public static Document ParseHtmlDocument(reader or stream, path, type, ParserSettings)
+
+        /// <summary>
+        /// Parses a <see cref="TextReader"/> with the html5 content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="reader">The text reader to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static Document ParseHtmlDocument(System.IO.TextReader reader, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = ParseHtml(path, reader, type, settings.Resolver, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
+        /// <summary>
+        /// Parses a <see cref="Stream"/> with the html5 content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="stream">The stream to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static Document ParseHtmlDocument(System.IO.Stream stream, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = ParseHtml(path, stream, type, settings.Resolver, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
 
         #endregion
 
@@ -4424,6 +4570,53 @@ namespace Scryber.Components
 
         #endregion
 
+        #region public static async Task<Document> ParseDocumentAsync(reader or stream, path, type, ParserSettings)
+
+        /// <summary>
+        /// Parses a <see cref="TextReader"/> with the xml or xhtml content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="reader">The text reader to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static async Task<Document> ParseDocumentAsync(System.IO.TextReader reader, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = await ParseAsync(path, reader, type, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
+        /// <summary>
+        /// Parses a <see cref="Stream"/> with the xml or xhtml content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="stream">The stream to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static async Task<Document> ParseDocumentAsync(System.IO.Stream stream, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = await ParseAsync(path, stream, type, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
+
+        #endregion
+
         #region public static async Task<Document> ParseDocumentAsync(System.Xml.XmlReader reader, string path, ParseSourceType type)
 
         /// <summary>
@@ -4582,6 +4775,53 @@ namespace Scryber.Components
         
         #endregion
         
+        #region public static async Task<Document> ParseHtmlDocumentAsync(reader or stream, path, type, ParserSettings)
+
+        /// <summary>
+        /// Parses a <see cref="TextReader"/> with the html5 content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="reader">The text reader to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static async Task<Document> ParseHtmlDocumentAsync(System.IO.TextReader reader, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = await ParseHtmlAsync(path, reader, type, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
+        /// <summary>
+        /// Parses a <see cref="Stream"/> with the html5 content into a new <see cref="Document"/> instance, using the explicit <see cref="ParserSettings"/> provided
+        /// (conformance mode, logging, culture, controller, resolver, etc.) rather than the defaults. Any processing instructions in the content are still applied over the settings.
+        /// </summary>
+        /// <param name="stream">The stream to read the content from, positioned at the start of the content to be parsed.</param>
+        /// <param name="path">The file path, url, or resource path originally used to read the content from, that can then be used for relative content</param>
+        /// <param name="type">The <see cref="ParseSourceType"/> as an indicator of where the content is sourced from to assist with loading any external resources.</param>
+        /// <param name="settings">The settings to use when parsing the content, for example from <see cref="CreateParserSettings(string, ParserConformanceMode, object)"/></param>
+        /// <returns>A complete parsed document, ready for any changes and saving with <see cref="SaveAsPDF(Stream)" /> or one of its overloads</returns>
+        /// <exception cref="ArgumentNullException">Thrown if the settings are null</exception>
+        /// <exception cref="PDFParserException">Thrown if the content could not be parsed (invalid content)</exception>
+        /// <exception cref="InvalidCastException">Thrown if the parsed content was not a document type</exception>
+        public static async Task<Document> ParseHtmlDocumentAsync(System.IO.Stream stream, string path, ParseSourceType type, ParserSettings settings)
+        {
+            if (null == settings)
+                throw new ArgumentNullException(nameof(settings));
+
+            IComponent parsed = await ParseHtmlAsync(path, stream, type, settings);
+            return AssertParsedIsDocument(parsed);
+        }
+
+
+        #endregion
+
         #region public static async Task<Document> ParseHtmlDocumentAsync(System.IO.Stream stream, string path, ParseSourceType type)
         
         /// <summary>

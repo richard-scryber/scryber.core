@@ -192,6 +192,16 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("Conversion")]
+        public void Int_IsShortNameForInteger()
+        {
+            Assert.AreEqual(42, EvaluateExpression<int>("int('42')"));
+            Assert.AreEqual(-100, EvaluateExpression<int>("int('-100')"));
+            Assert.AreEqual(4, EvaluateExpression<int>("int(3.6)"), "int should round in the same way as integer");
+        }
+
+        [TestMethod()]
+        [TestCategory("Expressions")]
+        [TestCategory("Conversion")]
         public void Integer_NegativeString_ReturnsNegativeInteger()
         {
             var result = EvaluateExpression<int>("integer('-100')");
@@ -238,10 +248,9 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("Conversion")]
-        [ExpectedException(typeof(Expressive.Exceptions.ExpressiveException))]
         public void Integer_InvalidString_ThrowsException()
         {
-            EvaluateExpression<int>("integer('not-a-number')");
+            Assert.ThrowsExactly<Expressive.Exceptions.ExpressiveException>(() => EvaluateExpression<int>("integer('not-a-number')"));
         }
 
         #endregion
@@ -288,10 +297,9 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("Conversion")]
-        [ExpectedException(typeof(Expressive.Exceptions.ExpressiveException))]
         public void Long_InvalidString_ThrowsException()
         {
-            EvaluateExpression<long>("long('invalid')");
+            Assert.ThrowsExactly<Expressive.Exceptions.ExpressiveException>(() => EvaluateExpression<long>("long('invalid')"));
         }
 
         #endregion
@@ -347,10 +355,9 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("Conversion")]
-        [ExpectedException(typeof(Expressive.Exceptions.ExpressiveException))]
         public void Double_InvalidString_ThrowsException()
         {
-            EvaluateExpression<double>("double('not-a-number')");
+            Assert.ThrowsExactly<Expressive.Exceptions.ExpressiveException>(() => EvaluateExpression<double>("double('not-a-number')"));
         }
 
         #endregion
@@ -407,10 +414,9 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("Conversion")]
-        [ExpectedException(typeof(Expressive.Exceptions.ExpressiveException))]
         public void Decimal_InvalidString_ThrowsException()
         {
-            EvaluateExpression<decimal>("decimal('invalid')");
+            Assert.ThrowsExactly<Expressive.Exceptions.ExpressiveException>(() => EvaluateExpression<decimal>("decimal('invalid')"));
         }
 
         #endregion
@@ -431,6 +437,7 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestCategory("Conversion")]
         public void String_Double_ConvertsToString()
         {
+            using var culture = new CultureScope("en-US");
             var result = EvaluateExpression<string>("string(3.14)");
             Assert.IsTrue(result.StartsWith("3.14"));
         }
@@ -509,10 +516,9 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("Conversion")]
-        [ExpectedException(typeof(Expressive.Exceptions.ExpressiveException))]
         public void Date_InvalidString_ThrowsException()
         {
-            EvaluateExpression<DateTime>("date('not-a-date')");
+            Assert.ThrowsExactly<Expressive.Exceptions.ExpressiveException>(() => EvaluateExpression<DateTime>("date('not-a-date')"));
         }
 
         [TestMethod()]
@@ -550,6 +556,7 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestCategory("Conversion")]
         public void Date_WithFormat_MonthName_ParsesCorrectly()
         {
+            using var culture = new CultureScope("en-US");
             // Date with month name
             var result = EvaluateExpression<DateTime>("date('January 15, 2024', 'MMMM dd, yyyy')");
             Assert.AreEqual(new DateTime(2024, 1, 15), result.Date);
@@ -570,6 +577,7 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestCategory("Conversion")]
         public void Date_WithFormat_12HourClock_ParsesCorrectly()
         {
+            using var culture = new CultureScope("en-US");
             // 12-hour clock format with AM/PM
             var result = EvaluateExpression<DateTime>("date('01/15/2024 02:30:00 PM', 'MM/dd/yyyy hh:mm:ss tt')");
             Assert.AreEqual(new DateTime(2024, 1, 15, 14, 30, 0), result);
@@ -678,11 +686,10 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("Conversion")]
-        [ExpectedException(typeof(Expressive.Exceptions.ExpressiveException))]
         public void Date_WithInvalidFormat_ThrowsException()
         {
             // Invalid date string for the specified format
-            EvaluateExpression<DateTime>("date('2024-01-15', 'MM/dd/yyyy')");
+            Assert.ThrowsExactly<Expressive.Exceptions.ExpressiveException>(() => EvaluateExpression<DateTime>("date('2024-01-15', 'MM/dd/yyyy')"));
         }
 
         [TestMethod()]

@@ -280,6 +280,48 @@ namespace Scryber.PDF.Graphics
         }
 
 
+        /// <summary>
+        /// Draws and strokes a wavy line from the start to the end (horizontal), using the current pen. 
+        /// The wave goes above and below the line by the amplitude, with the wavelength being the distance for a complete wave.
+        /// </summary>
+        public void DrawWavyLine(Point start, Point end, Unit amplitude, Unit wavelength)
+        {
+            double x = start.X.PointsValue;
+            double y = start.Y.PointsValue;
+            double endX = end.X.PointsValue;
+            double a = amplitude.PointsValue;
+            double half = wavelength.PointsValue / 2.0;
+
+            if (half <= 0 || a <= 0 || endX <= x)
+            {
+                this.DrawLine(start, end);
+                return;
+            }
+
+            //The handles of a cubic curve reach the peak at 3/4 of their height.
+            double handle = a * 4.0 / 3.0;
+            double direction = -1.0;
+
+            this.RenderMoveTo(new Unit(x, PageUnits.Points), new Unit(y, PageUnits.Points));
+
+            while (x < endX)
+            {
+                double next = Math.Min(x + half, endX);
+                double width = next - x;
+
+                //a partial last half wave is drawn with the same shape, but is shorter
+                this.RenderBezierCurveTo(
+                    new Unit(next, PageUnits.Points), new Unit(y, PageUnits.Points),
+                    new Unit(x + width * 0.3642, PageUnits.Points), new Unit(y + direction * handle, PageUnits.Points),
+                    new Unit(x + width * 0.6358, PageUnits.Points), new Unit(y + direction * handle, PageUnits.Points));
+
+                x = next;
+                direction = -direction;
+            }
+
+            this.RenderStrokePathOp();
+        }
+
         public void DrawLine(Unit x1, Unit y1, Unit x2, Unit y2)
         {
             this.RenderMoveTo(x1, y1);
@@ -335,7 +377,24 @@ namespace Scryber.PDF.Graphics
             this.RestoreGraphicsState();
         }
 
-        private void OutputPath(PDFBrush brush, PDFPen pen, Point location, GraphicsPath path)
+        /// <summary>
+        /// Fills and strokes the path in the order of the paint-order, so the stroke can be drawn before (under) the fill.
+        /// </summary>
+        public void FillAndStrokePath(PDFBrush brush, PDFPen pen, Point location, GraphicsPath path, PaintOrder order)
+        {
+            if (null == path)
+                throw new ArgumentNullException("path");
+            if (null == pen)
+                throw new ArgumentNullException("pen");
+            if (null == brush)
+                throw new ArgumentNullException("brush");
+
+            this.SaveGraphicsState();
+            this.OutputPath(brush, pen, location, path, order.IsStrokeBeforeFill);
+            this.RestoreGraphicsState();
+        }
+
+        private void OutputPath(PDFBrush brush, PDFPen pen, Point location, GraphicsPath path, bool strokeFirst = false)
         {
             Rect bounds = new Rect(path.Bounds.X + location.X, path.Bounds.Y + location.Y, path.Bounds.Width, path.Bounds.Height);
             
@@ -377,7 +436,19 @@ namespace Scryber.PDF.Graphics
                 RenderPathData(location, p, ref cursor);
             }
 
-            if (null != brush && null != pen)
+            if (null != brush && null != pen && strokeFirst)
+            {
+                //paint-order: stroke before the fill, so the fill is drawn over the inner half of the stroke
+                this.RenderStrokePathOp();
+
+                cursor = Point.Empty;
+                foreach (Path p in path.SubPaths)
+                {
+                    RenderPathData(location, p, ref cursor);
+                }
+                this.RenderFillPathOp(path.Mode == GraphicFillMode.EvenOdd);
+            }
+            else if (null != brush && null != pen)
                 this.RenderFillAndStrokePathOp(path.Mode == GraphicFillMode.EvenOdd);
             else if (null != brush)
                 this.RenderFillPathOp(path.Mode == GraphicFillMode.EvenOdd);

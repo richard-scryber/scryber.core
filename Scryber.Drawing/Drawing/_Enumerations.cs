@@ -96,6 +96,17 @@ namespace Scryber.Drawing
     }
 
 
+    /// <summary>
+    /// How the border of a block is drawn where the block is split across pages or columns (box-decoration-break)
+    /// </summary>
+    public enum BoxDecorationBreak
+    {
+        /// <summary>Each part has the full border (the default)</summary>
+        Clone,
+        /// <summary>The border is cut where the block is split - no top border on a continuation, and no bottom border where it continues</summary>
+        Slice
+    }
+
     [Flags()]
     public enum Sides
     {
@@ -103,6 +114,72 @@ namespace Scryber.Drawing
         Left = 2,
         Bottom = 4,
         Right = 8
+    }
+
+    /// <summary>
+    /// Defines how an image is fitted into the box it is displayed in (object-fit).
+    /// </summary>
+    public enum ObjectFit
+    {
+        Fill,
+        Contain,
+        Cover,
+        None,
+        ScaleDown
+    }
+
+    /// <summary>
+    /// A position on one axis for an object within its box (object-position) - either a percentage of the free space, or an absolute offset.
+    /// </summary>
+    public struct ObjectPosition
+    {
+        public bool IsPercent { get; }
+        public double Percent { get; }
+        public Unit Offset { get; }
+
+        public ObjectPosition(double percent)
+        {
+            IsPercent = true;
+            Percent = percent;
+            Offset = Unit.Zero;
+        }
+
+        public ObjectPosition(Unit offset)
+        {
+            IsPercent = false;
+            Percent = 0;
+            Offset = offset;
+        }
+
+        /// <summary>
+        /// Gets the distance from the start of the box, for the free space (box size minus the object size) available.
+        /// </summary>
+        public double GetOffset(double freeSpace)
+        {
+            return IsPercent ? freeSpace * (Percent / 100.0) : Offset.PointsValue;
+        }
+
+        public static readonly ObjectPosition Start = new ObjectPosition(0);
+        public static readonly ObjectPosition Center = new ObjectPosition(50);
+        public static readonly ObjectPosition End = new ObjectPosition(100);
+    }
+
+    /// <summary>
+    /// Defines how the borders of table cells are drawn. Separate (default) each cell has its own borders, Collapse the borders between cells are shared.
+    /// </summary>
+    public enum BorderCollapse
+    {
+        Separate,
+        Collapse
+    }
+
+    /// <summary>
+    /// Defines if the width and height of a box include the padding and border (BorderBox) or are the content only (ContentBox)
+    /// </summary>
+    public enum BoxSizing
+    {
+        ContentBox,
+        BorderBox
     }
 
     public enum LineType
@@ -169,9 +246,29 @@ namespace Scryber.Drawing
         UppercaseLetters,
         LowercaseLetters,
         Bullet,
-        Labels
+        Labels,
+        /// <summary>A filled circle marker (css disc). Bullet chooses disc, circle or square from the depth of the list.</summary>
+        Disc,
+        /// <summary>A hollow circle marker (css circle)</summary>
+        Circle,
+        /// <summary>A filled square marker (css square)</summary>
+        Square
         //[Obsolete("The labels and images are not currently supported", false)]
         //Image
+    }
+
+    public static class ListNumberingGroupStyleExtensions
+    {
+        /// <summary>
+        /// True if the style is a marker (bullet, disc, circle or square) rather than a number or label
+        /// </summary>
+        public static bool IsBullet(this ListNumberingGroupStyle style)
+        {
+            return style == ListNumberingGroupStyle.Bullet
+                   || style == ListNumberingGroupStyle.Disc
+                   || style == ListNumberingGroupStyle.Circle
+                   || style == ListNumberingGroupStyle.Square;
+        }
     }
 
     public static class FontWeights
@@ -733,7 +830,11 @@ namespace Scryber.Drawing
         /// <summary>
         /// The item is not visible, but still takes up any required space.
         /// </summary>
-        Hidden
+        Hidden,
+        /// <summary>
+        /// For a table row (or group of rows) it is removed, with its space, as with display none. For any other item it is the same as hidden.
+        /// </summary>
+        Collapse
     }
 
     public enum Corner

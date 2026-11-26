@@ -89,6 +89,9 @@ Scryber implements most CSS 2.1 properties plus common CSS3 features:
 - `padding`, `padding-top/right/bottom/left`
 - `border`, `border-width`, `border-style`, `border-color`, `border-radius`
 - `width`, `height`, `min-width`, `min-height`, `max-width`, `max-height`
+- `box-sizing` - `border-box` or `content-box`
+
+**Important - Box Sizing**: Scryber's default is `border-box`, where `width` and `height` **include** the padding and border. Browsers default to `content-box`, where they do not. So a `div` with `width: 200pt; padding: 15pt;` is 200pt wide in Scryber and 230pt wide in a browser. A stylesheet written for the browser and reused here will come out narrower than its author expected wherever it relies on that default. Either set `box-sizing: content-box` explicitly to match the browser, or (better) keep the `border-box` default and write the widths to include the padding - it is the behaviour most page layouts want.
 
 **Important - Margin Collapsing**: Unlike browsers, Scryber does NOT collapse adjacent top/bottom margins between sibling elements. If two siblings have `margin-bottom: 20pt` and `margin-top: 20pt`, the total space will be 40pt (not 20pt as in browsers). Plan your spacing accordingly and consider using smaller margins or margin on only one side.
 
@@ -152,7 +155,8 @@ Scryber implements most CSS 2.1 properties plus common CSS3 features:
 - `page-break-before`, `page-break-after`, `page-break-inside`
 
 **Lists**:
-- `list-style-type`, `list-style-position`, `list-style-image`
+- `list-style-type`, `list-style` (shorthand)
+- **Not supported**: there is no parser for `list-style-position` or `list-style-image`, so both are ignored. Markers always sit outside the content (the browser's `outside` default). For a custom marker use `list-style-type`, or `::before` content on the `<li>`.
 - `counter-reset`, `counter-increment`, `content: counter()`
 
 **Advanced**:
@@ -321,6 +325,8 @@ Operators work in expressions with proper precedence levels:
 - `&&` Logical AND (precedence 9)
 - `||` Logical OR (precedence 10)
 - `??` Null coalescing (precedence 8)
+- `? :` Conditional (ternary) - lowest precedence, chains read from the right: `{{model.count == 1 ? 'item' : 'items'}}`
+- `===` and `!==` are read as `==` and `!=`
 
 **Example with precedence**:
 ```html
@@ -352,41 +358,61 @@ Functions are organized into 8 categories:
 - `indexOf(str, search)` - Find position
 - `padLeft(str, length, char)`, `padRight(str, length, char)` - Padding
 - `split(str, delimiter)` - Split into array
-- `regexIsMatch(str, pattern)`, `regexMatches(str, pattern)`, `regexReplace(str, pattern, replacement)` - Regex operations
+- `isMatch(str, pattern)`, `matches(str, pattern)`, `swap(str, pattern, replacement)` - Regex operations
 
 **Mathematical Functions** (21 functions):
 - `abs()`, `ceiling()`, `floor()`, `round()`, `truncate()` - Rounding
 - `sqrt()`, `pow()`, `exp()`, `log()`, `log10()` - Power and logarithms
 - `sign()` - Sign determination
 - `sin()`, `cos()`, `tan()`, `asin()`, `acos()`, `atan()` - Trigonometry
-- `degrees()`, `radians()` - Angle conversion
+- `deg()`, `rad()` - Angle conversion
 - `pi()`, `e()` - Constants
 - `random()` - Random number generation
 
 **Date/Time Functions** (19 functions):
 - **Add functions** (6): `addDays()`, `addMonths()`, `addYears()`, `addHours()`, `addMinutes()`, `addSeconds()`, `addMilliseconds()`
 - **Between functions** (4): `daysBetween()`, `hoursBetween()`, `minutesBetween()`, `secondsBetween()`
-- **Extract functions** (9): `yearOf()`, `monthOfYear()`, `dayOfMonth()`, `dayOfWeek()`, `dayOfYear()`, `hourOf()`, `minuteOf()`, `secondOf()`, `millisecondOf()`
+- **Extract functions** (9): `yearOf()`, `monthOf()`, `dayOfMonth()`, `dayOfWeek()`, `dayOfYear()`, `hourOf()`, `minuteOf()`, `secondOf()`, `millisecondOf()`
 
 **Logical Functions** (3 functions):
 - `if(condition, trueValue, falseValue)` - Inline conditional (ternary)
 - `ifError(expression, fallbackValue)` - Error handling with fallback
 - `in(value, collection)` - Membership test
 
-**Collection Functions** (13 functions):
+**Collection Functions** (14 functions):
 - `count(collection)` - Count items
-- `countOf(collection, .property, value)` - Conditional count
+- `countOf(collection, condition)` - Count the items matching a condition
 - `sum(collection)` - Sum values
 - `sumOf(collection, .property)` - Sum property values
 - `min(collection)`, `max(collection)` - Find extremes
 - `minOf(collection, .property)`, `maxOf(collection, .property)` - Property extremes
-- `collect(collection, .property)` - Extract property array
-- `selectWhere(collection, .property, value)` - Filter collection
-- `firstWhere(collection, .property, value)` - Find first match
+- `eachOf(collection, .property)` - Extract a property from each item into a list: `join(eachOf(model.items, .name), ', ')`
+- `collect(value, value, ...)` - Merge lists and single values into one list: `collect(model.a, model.b)`. It does **not** extract a property - `collect(model.items, .price)` is an error; use `eachOf` for that
+- `selectWhere(collection, condition)` - Filter collection
+- `firstWhere(collection, condition)` - Find first match
 - `sortBy(collection, .property)` - Sort ascending
 - `reverse(collection)` - Reverse order
 
-**Important**: Property parameters use dot notation (`.property`), not strings (`'property'`)
+**Important - two parameters, not three**: `countOf`, `selectWhere` and `firstWhere` each take **exactly two** parameters - the collection and a condition. There is no third `value` parameter; passing one is an error.
+
+The second parameter is evaluated once per item, with the item as the current context, so write the comparison out in full:
+
+```html
+<!-- Count the users whose role is 'admin' -->
+{{countOf(model.users, .role == 'admin')}}
+
+<!-- Items over 100 -->
+{{selectWhere(model.items, .price > 100)}}
+
+<!-- First unpaid invoice -->
+{{firstWhere(model.invoices, .paid == false)}}
+```
+
+A bare property name is also accepted and is read as a **truthiness test**, not an equality test: `countOf(model.users, .verified)` and `countOf(model.users, 'verified')` both count the users whose `verified` property is set and not `false`. That shorthand accepts a path too (`.address.city`, `'address.city'`).
+
+For the functions that read a value rather than test one - `sumOf`, `minOf`, `maxOf`, `eachOf`, `sortBy`, `averageOf` - the second parameter is the property itself, in dot notation: `sumOf(model.items, .price)`. A quoted name works the same (`sumOf(model.items, 'price')`), and so does a whole expression evaluated per item: `sumOf(model.items, .qty * .price)`.
+
+`sum()`, `min()`, `max()` and `average()` take a list of plain values only. `sum(model.items, .price)` does not total the property - it is a binding error. Use `sumOf(model.items, .price)`, or `sum(eachOf(model.items, .price))`.
 
 **Statistical Functions** (5 functions):
 - `average(collection)`, `averageOf(collection, .property)` - Arithmetic mean
@@ -434,7 +460,7 @@ Functions are organized into 8 categories:
 <p>{{format(date(model.reportDate), 'MMMM dd, yyyy')}}</p>  <!-- Works! -->
 ```
 
-The `date()` function parses the ISO 8601 date string into a DateTime object that `format()` can work with. This applies to all date operations:
+The `date()` function parses the ISO 8601 date string into a DateTime object that `format()` can work with. `format()` is the one that needs it, because it cannot tell that a string is a date. The date functions (`addDays()`, `daysBetween()`, `yearOf()` and the rest) convert a date string themselves, so `date()` is optional there - but it does no harm, and writing it everywhere keeps templates consistent:
 ```html
 <!-- Formatting dates from JSON -->
 <p>Report Date: {{format(date(model.reportDate), 'MMMM dd, yyyy')}}</p>
@@ -990,7 +1016,7 @@ Complete reference for the template expression system:
 ### Further Reading
 
 - **[ARCHITECTURE.md](./ARCHITECTURE.md)** - Deep dive into internal architecture, pipeline stages, and component system
-- **[Scryber Documentation](https://scrybercore.readthedocs.io/)** - Official documentation with examples
+- **[Scryber Documentation](https://paperwork.help/paperwork.core)** - Official documentation with examples
 - **[GitHub Samples](https://github.com/richard-scryber/scryber.core.samples)** - Working examples and templates
 - **[Learning Documentation](./docs/learning/)** - Tutorials and conceptual articles
 - **[Reference Documentation](./docs/reference/)** - Complete technical reference:
@@ -1557,15 +1583,18 @@ dotnet build Scryber.Core.sln -c Debug
 ### Testing
 ```bash
 # Run all tests
-dotnet test Scryber.Core.sln
+dotnet test --solution Scryber.Core.slnx
 
 # Run specific test project
-dotnet test Scryber.UnitTest/Scryber.UnitTests.csproj
-dotnet test Scryber.UnitSamples/Scryber.UnitSamples.csproj
-dotnet test Scryber.UnitLayouts/Scryber.UnitLayouts.csproj
+dotnet test --project Scryber.UnitTest/Scryber.UnitTests.csproj
+dotnet test --project Scryber.UnitSamples/Scryber.UnitSamples.csproj
+dotnet test --project Scryber.UnitLayouts/Scryber.UnitLayouts.csproj
 
 # Run a single test
-dotnet test --filter "FullyQualifiedName~TestMethodName"
+dotnet test --project Scryber.UnitTest/Scryber.UnitTests.csproj --filter "FullyQualifiedName~TestMethodName"
+
+# Code coverage (Microsoft.Testing.Extensions.CodeCoverage) and TRX report
+dotnet test --solution Scryber.Core.slnx --coverage --coverage-output-format cobertura --report-trx
 ```
 
 ### Packaging
@@ -1712,7 +1741,7 @@ Expression types:
 - Array indexing: `{{model.items[0]}}`
 - Functions: `{{concat(model.first, ' ', model.last)}}`
 - Math: `{{model.price * 1.1}}`
-- Conditionals: `{{model.age > 18 ? 'Adult' : 'Minor'}}`
+- Conditionals: `{{model.age > 18 ? 'Adult' : 'Minor'}}` or `{{if(model.age > 18, 'Adult', 'Minor')}}` - only the chosen value is evaluated; in a condition (`? :`, `&&`, `||`, `!` and `if()`) null, false, 0, '' and 'false' are false
 
 ### Handlebars Helper Implementation
 
@@ -1926,7 +1955,7 @@ Standard CSS box model: margin → border → padding → content
 - **TrueType/OpenType**: Full support via `Scryber.Core.OpenType` package
 - **Google Fonts**: Can load from external URLs
 - **Font Fallback**: Chain of fallbacks when exact font not found
-- **Note**: Font subsetting not implemented (embeds full fonts)
+- **Font subsetting**: supported from 9.11.0, but **off by default**. Set `Scryber:Fonts:SubsetEmbeddedFonts` to `true`, or `doc.RenderOptions.SubsetEmbeddedFonts = true` for one document. A CFF-outline font, or one whose licence forbids subsetting, is embedded in full with a trace warning. Requires Scryber.Core.OpenType 9.11.0.
 
 ### Unicode and Special Character Support
 

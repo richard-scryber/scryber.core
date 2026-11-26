@@ -325,6 +325,60 @@ namespace Scryber.PDF.Layout
 
         
 
+        #region private PDFPenBorders ApplyDecorationBreak(PDFPenBorders border)
+
+        /// <summary>
+        /// With box-decoration-break: slice the border is cut where the block is split, so a continuation has no top border
+        /// (or top corners) and a block that continues has no bottom border (or bottom corners). With clone (the default) each part has the full border.
+        /// </summary>
+        /// <returns>The border to draw - a copy if it is cut, as the original can be shared with the other parts</returns>
+        private PDFPenBorders ApplyDecorationBreak(PDFPenBorders border)
+        {
+            if (null == border || this.FullStyle.GetValue(StyleKeys.BorderDecorationBreakKey, BoxDecorationBreak.Clone) != BoxDecorationBreak.Slice)
+                return border;
+
+            bool cutTop = this.BlockRepeatIndex > 0;
+            bool cutBottom = this.IsContinued;
+
+            if (!cutTop && !cutBottom)
+                return border;
+
+            var cut = new PDFPenBorders()
+            {
+                AllPen = border.AllPen,
+                AllSides = border.AllSides,
+                LeftPen = border.LeftPen,
+                TopPen = border.TopPen,
+                RightPen = border.RightPen,
+                BottomPen = border.BottomPen,
+                CornerRadius = border.CornerRadius,
+                TopLeftRadius = border.TopLeftRadius,
+                TopRightRadius = border.TopRightRadius,
+                BottomLeftRadius = border.BottomLeftRadius,
+                BottomRightRadius = border.BottomRightRadius
+            };
+
+            if (cutTop)
+            {
+                cut.AllSides &= ~Sides.Top;
+                cut.TopPen = null;
+                cut.TopLeftRadius = Unit.Zero;
+                cut.TopRightRadius = Unit.Zero;
+            }
+
+            if (cutBottom)
+            {
+                cut.AllSides &= ~Sides.Bottom;
+                cut.BottomPen = null;
+                cut.BottomLeftRadius = Unit.Zero;
+                cut.BottomRightRadius = Unit.Zero;
+            }
+
+            return cut;
+        }
+
+        #endregion
+
         #region public int BlockRepeatIndex { get; set; }
 
         /// <summary>
@@ -333,6 +387,15 @@ namespace Scryber.PDF.Layout
         /// <remarks>PanelLayoutEngine uses this to count the number 
         /// of individual blocks generated for each panel</remarks>
         public int BlockRepeatIndex { get; set; }
+
+        #endregion
+
+        #region public bool IsContinued { get; set; }
+
+        /// <summary>
+        /// Gets or sets the flag to indicate if the content of this block continues in another block (on the next page or column).
+        /// </summary>
+        public bool IsContinued { get; set; }
 
         #endregion
 
@@ -733,6 +796,12 @@ namespace Scryber.PDF.Layout
             {
                 w = this.AvailableBounds.Width;
             }
+            else if (this.IsShrinkToFit() && this.HasWrappedText(includeBlocks: false))
+            {
+                //absolute, fixed, floating or inline-block text that is wider than the space available (it wraps)
+                //fills the space, rather than being the width of its widest line (as css shrink-to-fit).
+                w = this.AvailableBounds.Width;
+            }
             //Added to support clipping on a block with max-width
             if(this.Position.MaximumWidth.HasValue && w > this.Position.MaximumWidth.Value)
             {
@@ -757,6 +826,51 @@ namespace Scryber.PDF.Layout
         }
 
         #endregion
+
+        /// <summary>
+        /// Returns true if this block is absolute, fixed, floating or inline-block - so without a width it is the width of its content.
+        /// </summary>
+        private bool IsShrinkToFit()
+        {
+            var pos = this.Position;
+            if (null == pos)
+                return false;
+
+            return pos.PositionMode == PositionMode.Absolute
+                   || pos.PositionMode == PositionMode.Fixed
+                   || pos.FloatMode != FloatMode.None
+                   || pos.DisplayMode == DisplayMode.InlineBlock;
+        }
+
+        /// <summary>
+        /// Returns true if any text in this block (and optionally its nested blocks) was wrapped onto a new line because it did not fit.
+        /// </summary>
+        internal bool HasWrappedText(bool includeBlocks)
+        {
+            if (null == this.Columns)
+                return false;
+
+            foreach (var region in this.Columns)
+            {
+                if (null == region.Contents)
+                    continue;
+
+                foreach (var item in region.Contents)
+                {
+                    if (item is PDFLayoutLine line)
+                    {
+                        foreach (var run in line.Runs)
+                        {
+                            if (run is PDFTextRunNewLine newLine && !newLine.IsHardReturn)
+                                return true;
+                        }
+                    }
+                    else if (includeBlocks && item is PDFLayoutBlock inner && inner.HasWrappedText(true))
+                        return true;
+                }
+            }
+            return false;
+        }
 
         #region private void ShrinkToFit(PDFUnit width, PDFUnit height)
 
@@ -1319,6 +1433,10 @@ namespace Scryber.PDF.Layout
                     {
                         space.X += pos.X.Value;
                         space.Width -= pos.X.Value;
+
+                        //with a left and a right, the space is between them.
+                        if (pos.Right.HasValue)
+                            space.Width -= pos.Right.Value;
                     }
                 }
                 else if (pos.Right.HasValue)
@@ -1537,13 +1655,15 @@ namespace Scryber.PDF.Layout
             {
                 context.FullStyle = this.FullStyle;
 
+                //a relative block is moved first, then any transformation is around its moved position
+                if (this.Position.PositionMode == PositionMode.Relative)
+                {
+                    this.UpdateOffsetForRelativeBlock(context, writer);
+                }
+
                 if (this.Position.HasTransformation)
                 {
                     hasTransform = this.SetupBlockTransformation(context, writer);
-                }
-                else if (this.Position.PositionMode == PositionMode.Relative)
-                {
-                    this.UpdateOffsetForRelativeBlock(context, writer);
                 }
                 
                 Rect total = this.TotalBounds;
@@ -1573,6 +1693,7 @@ namespace Scryber.PDF.Layout
                 
                 //Get the border to draw
                 PDFPenBorders border = this.FullStyle.CreateBorderPen();
+                border = this.ApplyDecorationBreak(border);
                 //Get the background brush
                 PDFBrush background = this.FullStyle.CreateBackgroundBrush();
                 
@@ -1624,6 +1745,9 @@ namespace Scryber.PDF.Layout
                     
                     this.ReleaseClipping(context);
                 }
+
+                //The outline is drawn last, outside the border and over any content
+                this.OutputOutline(context, borderRect, border, this.FullStyle);
                 
                 if (null != component)
                 {
@@ -1705,6 +1829,8 @@ namespace Scryber.PDF.Layout
 
             if (paintType == PaintOrders.Fill)
             {
+                //Shadows are drawn behind the background
+                this.OutputBoxShadows(context, borderRect, border, this.FullStyle);
 
                 if (null != background)
                 {
@@ -1848,6 +1974,9 @@ namespace Scryber.PDF.Layout
         /// <returns></returns>
         protected virtual bool ShouldOutput(PDFRenderContext context)
         {
+            if (this.Position.Visibility == Visibility.Hidden || this.Position.Visibility == Visibility.Collapse || this.Position.Visibility == Visibility.None)
+                return false;
+
             if (this.Owner != null && this.Owner is ICanvas)
                 return true;
             
@@ -2028,22 +2157,13 @@ namespace Scryber.PDF.Layout
                 //     posOffsetY = ((float)this.Position.Y.Value.PointsValue);
                 // }
 
-                var origin = this.Position.TransformationOrigin;
-                if (origin == null)
-                {
-                    var centreX = context.Offset.X;
-                    var centreY = context.Offset.Y;
-                    centreX += this.TotalBounds.Width / 2;
-                    centreY += this.TotalBounds.Height / 2;
-                    
-                    origin = new TransformOrigin(centreX, centreY);
-                }
-                else
-                {
-                    origin.HorizontalOrigin += context.Offset.X;
-                    origin.VerticalOrigin += context.Offset.Y;
-                }
+                //the transformation is around the origin within the border box of this block on the page,
+                //the centre by default. A new origin, so the position's own origin is not changed.
+                var borderBox = this.TotalBounds.Offset(context.Offset).Inset(this.Position.Margins);
+                var origin = TransformOrigin.GetOriginWithin(this.Position.TransformationOrigin, borderBox);
 
+                //translate percentages are of the border box too
+                full = full.CloneForBox(borderBox.Size);
                 var matrix = full.GetTransformationMatrix(context.Graphics.ContainerSize, origin);
                 var pageBounds = this.TotalBounds.Offset(context.Offset);
                 var transformedBounds = matrix.TransformBounds(pageBounds);

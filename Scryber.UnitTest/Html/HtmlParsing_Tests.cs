@@ -62,6 +62,33 @@ namespace Scryber.Core.UnitTests.Html
             _layoutcontext = (PDFLayoutContext)args.Context;
         }
 
+        /// <summary>
+        /// Saves the document to the named output file, and returns the pdf data to check
+        /// </summary>
+        private static byte[] SaveAndGetData(Document doc, string outputName)
+        {
+            byte[] data;
+            using (var ms = new MemoryStream())
+            {
+                doc.SaveAsPDF(ms);
+                data = ms.ToArray();
+            }
+            using (var stream = DocStreams.GetOutputStream(outputName))
+                stream.Write(data, 0, data.Length);
+            return data;
+        }
+
+        private static string TextOf(byte[] data)
+        {
+            return Scryber.Core.UnitTests.Generation.PanelContent_Tests.TextOf(data);
+        }
+
+        private static int PageCountOf(byte[] data)
+        {
+            var all = System.Text.Encoding.Latin1.GetString(data);
+            return Regex.Matches(all, @"/Type\s*/Page[^s]").Count;
+        }
+
         
 
         
@@ -172,13 +199,17 @@ namespace Scryber.Core.UnitTests.Html
 
                 doc.Styles.Add(defn);
 
-                using (var stream = DocStreams.GetOutputStream("HtmlFromSource.pdf"))
-                {
-                    doc.SaveAsPDF(stream);
-                }
-            }
+                var data = SaveAndGetData(doc, "HtmlFromSource.pdf");
 
-            Assert.Inconclusive();
+                //the font family is a system font list (Gill Sans, Calibri, Trebuchet MS ...), whichever is found
+                //must be embedded - a true type font without its font program is drawn as another font
+                var all = System.Text.Encoding.Latin1.GetString(data);
+                var descriptors = Regex.Matches(all, @"/Type\s*/FontDescriptor[^>]*>>");
+                Assert.IsTrue(descriptors.Count > 0, "No font descriptors");
+                foreach (Match m in descriptors)
+                    Assert.IsTrue(m.Value.Contains("/FontFile2"), "Font not embedded: " + m.Value);
+                Assert.AreEqual(1, PageCountOf(data));
+            }
         }
 
         [TestMethod()]
@@ -188,13 +219,15 @@ namespace Scryber.Core.UnitTests.Html
             using (var doc = Document.ParseDocument(path))
             {
                 
-                using (var stream = DocStreams.GetOutputStream("HelloWorld.pdf"))
-                {
-                    doc.SaveAsPDF(stream);
-                }
-            }
+                var data = SaveAndGetData(doc, "HelloWorld.pdf");
+                var text = TextOf(data);
 
-            Assert.Inconclusive();
+                //the entities are written out, and the append-log instruction adds the trace log pages
+                Assert.IsTrue(text.Contains("<\u2018Inside\u2019>") || text.Contains("<\x91Inside\x92>"), text);
+                Assert.IsTrue(text.Contains("Trace Output"), "No trace log appended");
+                Assert.IsTrue(PageCountOf(data) > 1, "No trace log pages");
+                Assert.IsTrue(System.Text.Encoding.Latin1.GetString(data).Contains("/Subtype /Image"), "No image");
+            }
         }
 
 
@@ -410,7 +443,7 @@ namespace Scryber.Core.UnitTests.Html
         public void RemoteCssFileLoadingCustomImageHandlerAsync()
         {
             var path = "https://raw.githubusercontent.com/richard-scryber/scryber.core/master/Scryber.UnitTest/Content/HTML/CSS/Include.css";
-            var imgsrc = "https://raw.githubusercontent.com/richard-scryber/scryber.core/master/docs/images/ScyberLogo2_alpha_small.png"; //parameter for uniqueness
+            var imgsrc = "https://raw.githubusercontent.com/richard-scryber/scryber.core/master/Scryber.UnitTest/Content/HTML/Images/ScyberLogo2_alpha_small.png"; //parameter for uniqueness
 
             var src = @"<?scryber append-log='true' log-level='Verbose' ?>
 <html xmlns='http://www.w3.org/1999/xhtml' >
@@ -942,7 +975,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestCategory("Multithreading")]
         public void LocalAndRemoteImages()
         {
-            var imagepath = "https://raw.githubusercontent.com/richard-scryber/scryber.core/master/docs/images/ScyberLogo2_alpha_small.png";
+            var imagepath = "https://raw.githubusercontent.com/richard-scryber/scryber.core/master/Scryber.UnitTest/Content/HTML/Images/ScyberLogo2_alpha_small.png";
             var client = new System.Net.Http.HttpClient();
             var data = client.GetByteArrayAsync(imagepath).Result;
             
@@ -976,11 +1009,11 @@ namespace Scryber.Core.UnitTests.Html
                 var one = doc.SharedResources[img1Index] as PDFImageXObject; //Should be the local image;
                 Assert.IsNotNull(one, "Not an image for the second resouce");
                 Assert.IsTrue(one.Registered);
-                Assert.IsTrue(one.Source.EndsWith("/HTML/images/ScyberLogo2_alpha_small.png"), "Source one '" + one.Source + "' was not correct for the image");
+                Assert.AreEqual(DocStreams.AssertGetTemplatePath("HTML/Images/ScyberLogo2_alpha_small.png"), one.Source, "Source one was not correct for the image");
 
                 var two = doc.SharedResources[img2Index] as PDFImageXObject;
                 Assert.IsNotNull(two, "Not an image for the third resource");
-                Assert.IsTrue(two.Source.EndsWith("/docs/images/ScyberLogo2_alpha_small.png"), "Source two '" + two.Source + "' was not correct for the second image");
+                Assert.IsTrue(two.Source.EndsWith("/Scryber.UnitTest/Content/HTML/Images/ScyberLogo2_alpha_small.png"), "Source two '" + two.Source + "' was not correct for the second image");
 
 
             }
@@ -991,7 +1024,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestCategory("Multithreading")]
         public void LocalAndRemoteImagesAsync()
         {
-            var imagepath = "https://raw.githubusercontent.com/richard-scryber/scryber.core/master/docs/images/ScyberLogo2_alpha_small.png";
+            var imagepath = "https://raw.githubusercontent.com/richard-scryber/scryber.core/master/Scryber.UnitTest/Content/HTML/Images/ScyberLogo2_alpha_small.png";
             var client = new System.Net.Http.HttpClient();
             var data = client.GetByteArrayAsync(imagepath).Result;
 
@@ -1030,11 +1063,11 @@ namespace Scryber.Core.UnitTests.Html
                 var one = doc.SharedResources[img1Index] as PDFImageXObject; //Should be the local image;
                 Assert.IsNotNull(one, "Not an image for the second resouce");
                 Assert.IsTrue(one.Registered);
-                Assert.IsTrue(one.Source.EndsWith("/HTML/images/ScyberLogo2_alpha_small.png"), "Source was not correct for the image");
+                Assert.AreEqual(DocStreams.AssertGetTemplatePath("HTML/Images/ScyberLogo2_alpha_small.png"), one.Source, "Source was not correct for the image");
 
                 var two = doc.SharedResources[img2Index] as PDFImageXObject;
                 Assert.IsNotNull(two,"Not an image for the third resource");
-                Assert.IsTrue(two.Source.EndsWith("docs/images/ScyberLogo2_alpha_small.png"), "Source was not correct for the second image");
+                Assert.IsTrue(two.Source.EndsWith("/Scryber.UnitTest/Content/HTML/Images/ScyberLogo2_alpha_small.png"), "Source was not correct for the second image");
 
 
 
@@ -1234,22 +1267,54 @@ namespace Scryber.Core.UnitTests.Html
             {
                 doc.Params["title"] = "Title in code";
 
-                using (var stream = DocStreams.GetOutputStream("textdecoration.pdf"))
-                {
-                    doc.LayoutComplete += DocumentParsing_Layout;
-                    doc.SaveAsPDF(stream);
+                doc.LayoutComplete += DocumentParsing_Layout;
+                var data = SaveAndGetData(doc, "textdecoration.pdf");
 
-                }
-
-                var pg = doc.Pages[0] as Section;
                 var body = _layoutcontext.DocumentLayout.AllPages[0];
 
-                Assert.Inconclusive("There are no specific tests written for the text decoration");
+                Assert.AreEqual(1, _layoutcontext.DocumentLayout.AllPages.Count);
+
+                //u and ins are underlined, s and del are struck through
+                AssertDecoration(doc, "under", Scryber.Text.TextDecoration.Underline);
+                AssertDecoration(doc, "insert", Scryber.Text.TextDecoration.Underline);
+                AssertDecoration(doc, "strike", Scryber.Text.TextDecoration.StrikeThrough);
+                AssertDecoration(doc, "delete", Scryber.Text.TextDecoration.StrikeThrough);
+
+                //mark has the mark background, and the style of the document (border and padding)
+                var mark = doc.FindAComponentById("marked") as Component;
+                Assert.IsNotNull(mark);
+                var markStyle = mark.GetAppliedStyle();
+                Assert.AreEqual((Color)Scryber.Html.CSSColors.Names2Colors["mark"], markStyle.GetValue(StyleKeys.BgColorKey, StandardColors.Transparent), "Mark background");
+                Assert.AreEqual(Scryber.Text.TextDecoration.None, markStyle.GetValue(StyleKeys.TextDecorationKey, Scryber.Text.TextDecoration.None), "Mark decoration");
+                Assert.AreEqual((Unit)10, markStyle.GetValue(StyleKeys.PaddingLeftKey, Unit.Zero), "Mark padding from the style block");
+
+                //and the marked text flows over more than one line of its paragraph
+                var text = TextOf(data);
+                Assert.IsTrue(text.Contains("The mark(ing) element that can flow"), "The start of the mark");
+                Assert.IsTrue(text.Contains("After the inline mark going onto further lines in the"), "The text after the mark");
+
+                var highlight = doc.FindAComponentById("highlight") as Component;
+                PDFLayoutBlock highlightBlock = null;
+                foreach (var line in body.ContentBlock.Columns[0].Contents)
+                {
+                    if (line is PDFLayoutBlock block && block.Owner == highlight)
+                        highlightBlock = block;
+                }
+                Assert.IsNotNull(highlightBlock, "The layout of the highlight paragraph");
+                Assert.IsTrue(highlightBlock.Columns[0].Contents.Count >= 3, "The marked paragraph should be at least 3 lines, not " + highlightBlock.Columns[0].Contents.Count);
 
             }
 
         }
         
+        private static void AssertDecoration(Document doc, string id, Scryber.Text.TextDecoration expected)
+        {
+            var comp = doc.FindAComponentById(id) as Component;
+            Assert.IsNotNull(comp, "No component with id " + id);
+            var style = comp.GetAppliedStyle();
+            Assert.AreEqual(expected, style.GetValue(StyleKeys.TextDecorationKey, Scryber.Text.TextDecoration.None), "Decoration of " + id);
+        }
+
         [TestMethod]
         public void CSSTransformParsing()
         {
@@ -1862,16 +1927,16 @@ namespace Scryber.Core.UnitTests.Html
                 };
                 doc.Params["model"] = model;
 
-                using (var stream = DocStreams.GetOutputStream("Html5AllTags.pdf"))
-                {
-                    doc.LayoutComplete += DocumentParsing_Layout;
-                    doc.SaveAsPDF(stream);
+                doc.LayoutComplete += DocumentParsing_Layout;
+                var data = SaveAndGetData(doc, "Html5AllTags.pdf");
+                var text = TextOf(data);
 
-                }
-
+                //header and footer on both pages, the section starts a new page
+                Assert.AreEqual(2, PageCountOf(data));
+                Assert.AreEqual(2, Regex.Matches(text, "This is the footer").Count, text);
+                Assert.IsTrue(text.Contains("This is the headerMain content headerMain content areaMain content footerThis is the footer"), text);
+                Assert.IsTrue(text.Contains("This is the headerMain section headerThis is the headerThis is the body This is after the imagesThis is the footer"), text);
             }
-
-            Assert.Inconclusive();
 
         }
 
@@ -2612,14 +2677,34 @@ namespace Scryber.Core.UnitTests.Html
                 doc.RenderOptions.PasswordProvider = new Scryber.PDF.Secure.DocumentPasswordProvider("Password");
                 doc.Params["title"] = "Hello World";
 
-                using (var stream = DocStreams.GetOutputStream("RestrictedHtml.pdf"))
-                {
-                    doc.SaveAsPDF(stream);
-                }
+                var data = SaveAndGetData(doc, "RestrictedHtml.pdf");
+                var security = AssertRestricted(data);
 
+                //opens without a password, and Password is the owner password
+                Assert.IsTrue(security.IsUserPassword(""), "The document should open without a password");
+                Assert.IsTrue(security.IsOwnerPassword("Password"), "Password should be the owner password");
+                Assert.IsFalse(security.IsOwnerPassword("Wrong"), "Wrong should not be the owner password");
             }
+        }
 
-            Assert.Inconclusive("Can only check by opening the document");
+        /// <summary>
+        /// Checks the document is encrypted with 128 bit RC4 (revision 3), and only allows filling in forms (the print-restrictions meta of the template)
+        /// </summary>
+        private static PdfStandardSecurity AssertRestricted(byte[] data)
+        {
+            var security = PdfStandardSecurity.Read(data);
+            Assert.IsNotNull(security, "The document is not encrypted");
+            Assert.AreEqual(2, security.Version);
+            Assert.AreEqual(3, security.Revision);
+            Assert.AreEqual(128, security.KeyLengthBits);
+
+            Assert.IsFalse(security.IsAllowed(3), "Printing should not be allowed");
+            Assert.IsFalse(security.IsAllowed(4), "Modifying should not be allowed");
+            Assert.IsFalse(security.IsAllowed(5), "Copying should not be allowed");
+            Assert.IsFalse(security.IsAllowed(6), "Annotating should not be allowed");
+            Assert.IsTrue(security.IsAllowed(9), "Filling in forms should be allowed");
+            Assert.IsFalse(security.IsAllowed(12), "High quality printing should not be allowed");
+            return security;
         }
 
         [TestMethod()]
@@ -2633,14 +2718,13 @@ namespace Scryber.Core.UnitTests.Html
                 doc.ConformanceMode = ParserConformanceMode.Lax;
                 doc.Params["title"] = "Hello World";
 
-                using (var stream = DocStreams.GetOutputStream("RestrictedNoPasswordHtml.pdf"))
-                {
-                    doc.SaveAsPDF(stream);
-                }
+                var data = SaveAndGetData(doc, "RestrictedNoPasswordHtml.pdf");
+                var security = AssertRestricted(data);
 
+                //opens without a password, and the owner password is not empty (or known)
+                Assert.IsTrue(security.IsUserPassword(""), "The document should open without a password");
+                Assert.IsFalse(security.IsOwnerPassword(""), "The owner password should not be empty");
             }
-
-            Assert.Inconclusive("Can only check by opening the document");
         }
 
         [TestMethod()]
@@ -2652,26 +2736,27 @@ namespace Scryber.Core.UnitTests.Html
             {
                 doc.RenderOptions.PasswordProvider = new Scryber.PDF.Secure.DocumentPasswordProvider("Password", "Password");
                 doc.Params["title"] = "Hello World";
-                using (var stream = DocStreams.GetOutputStream("ProtectedHtml.pdf"))
+                doc.PreRender += delegate(object sender, RenderEventArgs args)
                 {
-                    doc.PreRender += delegate(object sender, RenderEventArgs args)
-                    {
-                        var provider = doc.RenderOptions.PasswordProvider;
-                        var perms = doc.RenderOptions.Permissions;
-                        var writer = doc.RenderOptions.WriterFactory;
-                        Assert.IsNotNull(provider, "Password provider was null");
-                        Assert.IsTrue(perms.HasRestrictions);
-                        Assert.IsTrue(perms.AllowFormFilling);
-                        Assert.IsFalse(perms.AllowCopying);
-                        Assert.IsInstanceOfType(writer, typeof(PDFSecureWrite14Factory));
-                    };
-                    
-                    doc.SaveAsPDF(stream);
-                }
+                    var provider = doc.RenderOptions.PasswordProvider;
+                    var perms = doc.RenderOptions.Permissions;
+                    var writer = doc.RenderOptions.WriterFactory;
+                    Assert.IsNotNull(provider, "Password provider was null");
+                    Assert.IsTrue(perms.HasRestrictions);
+                    Assert.IsTrue(perms.AllowFormFilling);
+                    Assert.IsFalse(perms.AllowCopying);
+                    Assert.IsInstanceOfType(writer, typeof(PDFSecureWrite14Factory));
+                };
 
+                var data = SaveAndGetData(doc, "ProtectedHtml.pdf");
+                var security = AssertRestricted(data);
+
+                //needs the password to open
+                Assert.IsFalse(security.IsUserPassword(""), "The document should not open without a password");
+                Assert.IsFalse(security.IsUserPassword("Wrong"), "The document should not open with the wrong password");
+                Assert.IsTrue(security.IsUserPassword("Password"), "The document should open with the password");
+                Assert.IsTrue(security.IsOwnerPassword("Password"), "Password should be the owner password");
             }
-
-            Assert.Inconclusive("Can only check by opening the document");
         }
 
 
@@ -2998,10 +3083,34 @@ namespace Scryber.Core.UnitTests.Html
                 currencyFormat = "£##0.00"
             };
             
+            byte[] data;
+            using (var ms = new MemoryStream())
+            {
+                doc.SaveAsPDF(ms);
+                data = ms.ToArray();
+            }
             using (var stream = DocStreams.GetOutputStream("OrderItemsTemplate.pdf"))
-                doc.SaveAsPDF(stream);
+                stream.Write(data, 0, data.Length);
 
-            Assert.Inconclusive();
+            //the template uses <num value='...' /> - the value attribute is the same as data-value
+            var text = Scryber.Core.UnitTests.Generation.PanelContent_Tests.TextOf(data);
+            var fmt = "£##0.00";
+
+            Assert.IsTrue(text.Contains("3 items for Mr Richard Smith"), text);
+            Assert.IsTrue(text.Contains("Dear Mr Smith,"), text);
+
+            //unit prices and line totals
+            Assert.IsTrue(text.Contains(12.5.ToString(fmt)), "Widget price: " + text);
+            Assert.IsTrue(text.Contains(25.0.ToString(fmt)), "Widget total: " + text);
+            Assert.IsTrue(text.Contains(1.5.ToString(fmt)), "Sprogget price: " + text);
+            Assert.IsTrue(text.Contains(6.0.ToString(fmt)), "Sprogget total: " + text);
+            Assert.IsTrue(text.Contains(8.0.ToString(fmt)), "Bolts total: " + text);
+
+            //total, vat at 20% and grand total
+            Assert.IsTrue(text.Contains("Total (ex VAT)" + 39.0.ToString(fmt)), "Total: " + text);
+            Assert.IsTrue(text.Contains("VAT" + 7.8.ToString(fmt)), "VAT: " + text);
+            Assert.IsTrue(text.Contains("Grand Total" + 46.8.ToString(fmt)), "Grand total: " + text);
+            Assert.IsFalse(text.Contains(0.0.ToString(fmt)), "A zero price: " + text);
         }
 
         
@@ -3174,15 +3283,10 @@ namespace Scryber.Core.UnitTests.Html
                 using (var doc = Document.ParseDocument(sr, ParseSourceType.DynamicContent))
                 {
                     doc.Params["model"] = data;
-                    using (var stream = DocStreams.GetOutputStream("PageNumbers.pdf"))
-                    {
-                        doc.SaveAsPDF(stream);
-                    }
-
+                    var pdf = SaveAndGetData(doc, "PageNumbers.pdf");
+                    Assert.AreEqual("Page 1 of 1.", TextOf(pdf).Trim());
                 }
             }
-
-            Assert.Inconclusive();
         }
 
         private PDFLayoutDocument _layout;
@@ -3217,14 +3321,14 @@ namespace Scryber.Core.UnitTests.Html
                 using (var doc = Document.ParseDocument(sr, ParseSourceType.DynamicContent))
                 {
                     doc.Params["model"] = model;
-                    using (var stream = DocStreams.GetOutputStream("JeroemTest2.pdf"))
-                    {
-                        doc.SaveAsPDF(stream);
-                    }
+                    var data = SaveAndGetData(doc, "JeroemTest2.pdf");
+                    var text = TextOf(data);
+
+                    //the code behind events, then the bound items repeated in both columns
+                    Assert.IsTrue(text.Contains("We are initializedWe have loadedWe are bindingWe have boundWe are laying out"), text);
+                    Assert.IsTrue(text.Contains("PlanePlaneShipShipCarCar"), text);
                 }
             }
-
-            Assert.Inconclusive();
         }
 
 
@@ -3249,7 +3353,10 @@ namespace Scryber.Core.UnitTests.Html
 
             }
 
-            Assert.Inconclusive();
+            //Compared with Chrome (November 2026) this bootstrap style invoice is not right yet - part of the layout review:
+            //the first page is empty, the seller and buyer columns are missing, the polish characters from the
+            //google font (latin-ext unicode-range) are left out, the h2 is drawn in courier, and the totals overlap the account number.
+            Assert.Inconclusive("The bootstrap style invoice does not match the browser layout yet - see the comments");
         }
 
     }

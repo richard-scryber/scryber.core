@@ -418,10 +418,16 @@ namespace Scryber.Styles
 
         protected virtual string EnsureCSSImage(DataContext context, string source, string type)
         {
-            
+            //no image (e.g. background-image: none), so there is nothing to map or load.
+            if (string.IsNullOrEmpty(source))
+                return source;
 
             if(IsGradientImageSrc(source, out var desc))
             {
+                if (null == desc || !desc.CanRender)
+                    context.TraceLog.Add(TraceLevel.Warning, "Styles", "The " + type + " gradient '" + source + "' could not be read, or has less than 2 colors, so it will not be drawn");
+                else if (desc.HasTransparentColors)
+                    context.TraceLog.Add(TraceLevel.Warning, "Styles", "The " + type + " gradient '" + source + "' has transparent colors, which are drawn as black, as gradients cannot be transparent");
                 return source;
             }
             else if (IsDataImage(source))
@@ -939,6 +945,61 @@ namespace Scryber.Styles
 
         #endregion
 
+        #region private void DoApplyContentBoxSizing(PDFPositionOptions options)
+
+        /// <summary>
+        /// By default (as in border-box) the width and height of a box include the padding, and the border is drawn inside the box.
+        /// For an explicit content-box, the padding and border are added to the sizes, so the width and height are the content only.
+        /// </summary>
+        private void DoApplyContentBoxSizing(PDFPositionOptions options)
+        {
+            var padding = this.DoCreatePaddingThickness();
+            var borders = this.DoCreatePenBorders();
+
+            Unit left = padding.Left, right = padding.Right, top = padding.Top, bottom = padding.Bottom;
+
+            if (null != borders)
+            {
+                left += GetBorderSideWidth(borders, borders.LeftPen, Sides.Left);
+                right += GetBorderSideWidth(borders, borders.RightPen, Sides.Right);
+                top += GetBorderSideWidth(borders, borders.TopPen, Sides.Top);
+                bottom += GetBorderSideWidth(borders, borders.BottomPen, Sides.Bottom);
+            }
+
+            var horizontal = left + right;
+            var vertical = top + bottom;
+
+            options.Width = AddToSize(options.Width, horizontal);
+            options.MinimumWidth = AddToSize(options.MinimumWidth, horizontal);
+            options.MaximumWidth = AddToSize(options.MaximumWidth, horizontal);
+            options.Height = AddToSize(options.Height, vertical);
+            options.MinimumHeight = AddToSize(options.MinimumHeight, vertical);
+            options.MaximumHeight = AddToSize(options.MaximumHeight, vertical);
+        }
+
+        private static Unit GetBorderSideWidth(PDFPenBorders borders, PDFPen sidePen, Sides side)
+        {
+            var pen = sidePen;
+            if (null == pen && (borders.AllSides & side) == side)
+                pen = borders.AllPen;
+
+            return (null == pen || pen.LineStyle == LineType.None) ? Unit.Zero : pen.Width;
+        }
+
+        private static Unit? AddToSize(Unit? size, Unit extra)
+        {
+            if (!size.HasValue || extra == Unit.Zero)
+                return size;
+
+            var value = size.Value;
+            if (value.IsRelative || Unit.IsAutoValue(value))
+                return size;
+
+            return value + extra;
+        }
+
+        #endregion
+
         #region internal protected virtual PDFPositionOptions DoCreatePositionOptions(bool isInPositioned)
 
         /// <summary>
@@ -990,6 +1051,11 @@ namespace Scryber.Styles
             {
                 options.XObjectRender = false;
             }
+
+            if (this.TryGetValue(StyleKeys.TextVisibilityKey, out StyleValue<Visibility> vis))
+                options.Visibility = vis.Value(this);
+            else
+                options.Visibility = Visibility.Visible;
 
             StyleValue<int> zidx;
             if (this.TryGetValue(StyleKeys.PositionZIndexKey, out zidx))
@@ -1102,12 +1168,24 @@ namespace Scryber.Styles
             else
                 options.MaximumHeight = null;
 
+            //an absolute or fixed block with a left and a right, but no width, is stretched between them (as css).
+            if ((options.PositionMode == PositionMode.Absolute || options.PositionMode == PositionMode.Fixed)
+                && options.X.HasValue && options.Right.HasValue && !options.Width.HasValue)
+                options.FillWidth = true;
+
             // AspectRatio
             StyleValue<double> aspectRatio;
             if (this.TryGetValue(StyleKeys.SizeAspectRatioKey, out aspectRatio))
                 options.AspectRatio = aspectRatio.Value(this);
             else
                 options.AspectRatio = null;
+
+            // Box sizing - the default (border-box) has the width and height including the padding.
+            // An explicit content-box has them as the content only.
+            if (this.TryGetValue(StyleKeys.SizeBoxSizingKey, out StyleValue<BoxSizing> sizing) && sizing.Value(this) == BoxSizing.ContentBox)
+            {
+                this.DoApplyContentBoxSizing(options);
+            }
 
             //viewport
 
@@ -1271,10 +1349,12 @@ namespace Scryber.Styles
                     transforms = null; //identity will do nothing
                 
 
-                //otherwise make sure we are positioned as absolute or relative.
-                else if (options.PositionMode != PositionMode.Absolute || options.PositionMode != PositionMode.Fixed)
+                //otherwise make sure we are positioned - a transform does not change the layout,
+                //so a static block is relative and keeps its space, and any other position is kept.
+                else
                 {
-                    options.PositionMode = PositionMode.Absolute;
+                    if (options.PositionMode == PositionMode.Static)
+                        options.PositionMode = PositionMode.Relative;
 
                     var origin = this.GetValue(StyleKeys.TransformOriginKey, null);
                     if (null != origin)
@@ -1420,6 +1500,13 @@ namespace Scryber.Styles
             options.Font = this.DoCreateFont(false);
             options.FillBrush = this.DoCreateFillBrush();
             options.Stroke = this.DoCreateStrokePen();
+
+            //Hidden text still takes up the space, but is not painted (the no-op text render mode)
+            if (this.TryGetValue(StyleKeys.TextVisibilityKey, out StyleValue<Visibility> textVis) && textVis.Value(this) != Visibility.Visible)
+            {
+                options.FillBrush = null;
+                options.Stroke = null;
+            }
             
             //If we are inline positioned - then add any padding, background and border
             if (this.TryGetValue(StyleKeys.PositionDisplayKey, out StyleValue<DisplayMode> mode) && mode.Value(this) == DisplayMode.Inline)
@@ -1490,6 +1577,32 @@ namespace Scryber.Styles
                 }
             }
 
+            if (this.TryGetValue(StyleKeys.TextOverflowWrapKey, out StyleValue<Text.OverflowWrap> overflowWrap))
+                options.OverflowWrap = overflowWrap.Value(this);
+
+            if (options.WrapText != Text.WordWrap.NoWrap
+                && this.TryGetValue(StyleKeys.TextWordBreakKey, out StyleValue<Text.WordBreak> wordBreak))
+            {
+                var breakValue = wordBreak.Value(this);
+
+                //word-break: break-all can break a word at any character, without adding hyphens
+                if (breakValue == Text.WordBreak.BreakAll)
+                {
+                    options.WrapText = Text.WordWrap.Character;
+                    options.HyphenationStrategy = new PDFHyphenationStrategy(null, null, 1, 1, 1);
+                }
+                //the deprecated word-break: break-word is overflow-wrap: anywhere
+                else if (breakValue == Text.WordBreak.BreakWord)
+                    options.OverflowWrap = Text.OverflowWrap.Anywhere;
+            }
+
+            if (this.TryGetValue(StyleKeys.TextOverflowTextKey, out StyleValue<string> overflowText))
+            {
+                var overflow = overflowText.Value(this);
+                if (!string.IsNullOrEmpty(overflow))
+                    options.OverflowText = overflow;
+            }
+
             StyleValue<double> hscale;
             if (this.TryGetValue(StyleKeys.TextHorizontalScaling, out hscale))
                 options.CharacterHScale = hscale.Value(this);
@@ -1511,6 +1624,30 @@ namespace Scryber.Styles
             StyleValue<Text.TextDecoration> decor;
             if (this.TryGetValue(StyleKeys.TextDecorationKey, out decor))
                 options.TextDecoration = decor.Value(this);
+
+            StyleValue<BoxShadow[]> textShadows;
+            if (this.TryGetValue(StyleKeys.TextShadowKey, out textShadows))
+            {
+                var found = textShadows.Value(this);
+                if (null != found && found.Length > 0)
+                    options.Shadows = found;
+            }
+
+            StyleValue<Color> decorColor;
+            if (this.TryGetValue(StyleKeys.TextDecorationColorKey, out decorColor))
+                options.DecorationColor = decorColor.Value(this);
+
+            StyleValue<Text.TextDecorationStyle> decorStyle;
+            if (this.TryGetValue(StyleKeys.TextDecorationStyleKey, out decorStyle))
+                options.DecorationStyle = decorStyle.Value(this);
+
+            StyleValue<Unit> decorThickness;
+            if (this.TryGetValue(StyleKeys.TextDecorationThicknessKey, out decorThickness))
+                options.DecorationThickness = decorThickness.Value(this);
+
+            StyleValue<Text.TextTransform> transform;
+            if (this.TryGetValue(StyleKeys.TextTransformKey, out transform))
+                options.TextTransform = transform.Value(this);
 
             StyleValue<bool> frombase;
             if (this.TryGetValue(StyleKeys.TextPositionFromBaseline, out frombase))
@@ -1626,6 +1763,47 @@ namespace Scryber.Styles
             options.ColumnRule = pen;
             
             return options;
+        }
+
+        #endregion
+
+        #region protected internal virtual PDFPen DoCreateOutlinePen(out Unit offset)
+
+        /// <summary>
+        /// Creates the pen for the css outline, and the distance to draw it from the border edge. Returns null if there is no outline.
+        /// </summary>
+        protected internal virtual PDFPen DoCreateOutlinePen(out Unit offset)
+        {
+            offset = Unit.Zero;
+
+            if (!this.TryGetValue(StyleKeys.BorderOutlineStyleKey, out StyleValue<LineType> lineValue) || lineValue.Value(this) == LineType.None)
+                return null;
+
+            Unit width = this.TryGetValue(StyleKeys.BorderOutlineWidthKey, out StyleValue<Unit> widthValue) ? widthValue.Value(this) : Unit.Px(3);
+            if (width <= Unit.Zero)
+                return null;
+
+            if (this.TryGetValue(StyleKeys.BorderOutlineOffsetKey, out StyleValue<Unit> offsetValue))
+                offset = offsetValue.Value(this);
+
+            Color color;
+            if (this.TryGetValue(StyleKeys.BorderOutlineColorKey, out StyleValue<Color> colorValue))
+                color = colorValue.Value(this);
+            else if (this.DoCreateFillBrush() is PDFSolidBrush fill)
+                color = fill.Color;
+            else
+                color = StandardColors.Black;
+
+            if (color.IsTransparent)
+                return null;
+
+            PDFPen pen;
+            if (lineValue.Value(this) == LineType.Dash && this.TryGetValue(StyleKeys.BorderOutlineDashKey, out StyleValue<Dash> dash))
+                pen = new PDFDashPen(dash.Value(this), color, width);
+            else
+                pen = new PDFSolidPen(color, width);
+
+            return pen;
         }
 
         #endregion
@@ -2222,8 +2400,10 @@ namespace Scryber.Styles
                 GradientDescriptor found;
                 if(this.IsGradientImageSrc(imgsrc.Value(this), out found))
                 {
-                    if (found == null)
-                        brush = null;
+                    if (found == null || !found.CanRender)
+                    {
+                        //a gradient that cannot be drawn is ignored (as css), so we keep the background color.
+                    }
                     else if (found.GradientType == GradientType.Linear)
                         brush = new PDFGradientLinearBrush((GradientLinearDescriptor)found);
                     else if (found.GradientType == GradientType.Radial)
@@ -2648,6 +2828,18 @@ namespace Scryber.Styles
             }
             else
                 return defaultValue;
+        }
+
+        /// <summary>
+        /// Sets a value on the style with the specific priority, always replacing the existing value with a new instance 
+        /// (the existing value is never modified, as it can be shared with other styles).
+        /// </summary>
+        public static void SetPriorityValue<T>(this StyleBase stylebase, StyleKey<T> key, T value, int priority)
+        {
+            stylebase.RemoveValue(key);
+            var replacement = new StyleValue<T>(key, value);
+            replacement.Priority = priority;
+            stylebase.AddValue(replacement);
         }
 
         public static void SetValue<T>(this StyleBase stylebase, StyleKey<T> key, T value)

@@ -220,14 +220,16 @@ namespace Scryber.PDF.Layout
             {
 #if COUNTERS_AND_PSEUDOCONTENT
 
-                //counter updates for visible components before
+                //counter updates for visible components before (but not when only measuring the layout)
+                bool updateCounters = !context.IsMeasuring;
                 Style before;
-                if (fullstyle.HasStates && fullstyle.TryGetStyleState(ComponentState.Before, out before))
+                if (updateCounters && fullstyle.HasStates && fullstyle.TryGetStyleState(ComponentState.Before, out before))
                     this.EnsureCounterUpdatesForStyle(before);
 
                 //counter updates for visible components on element
 
-                this.EnsureCounterUpdatesForStyle(fullstyle);
+                if (updateCounters)
+                    this.EnsureCounterUpdatesForStyle(fullstyle);
 
 
                 this.DoLayoutComponent();
@@ -235,7 +237,7 @@ namespace Scryber.PDF.Layout
                 //counter updates for visible components after
 
                 Style after;
-                if (fullstyle.HasStates && fullstyle.TryGetStyleState(ComponentState.After, out after))
+                if (updateCounters && fullstyle.HasStates && fullstyle.TryGetStyleState(ComponentState.After, out after))
                     this.EnsureCounterUpdatesForStyle(after);
 
 #else
@@ -376,6 +378,19 @@ namespace Scryber.PDF.Layout
         //
         
         
+        #region protected virtual Component CounterComponent {get;}
+
+        /// <summary>
+        /// Gets the component that counters are reset, incremented and read on. Normally this is the component being laid out,
+        /// but an engine that lays out a component as a synthetic one (e.g. a grid as a table) returns the original component.
+        /// </summary>
+        protected virtual Component CounterComponent
+        {
+            get { return this.Component; }
+        }
+
+        #endregion
+
         #region protected virtual void EnsureCounterUpdatesForStyle(Style style)
 
         /// <summary>
@@ -392,7 +407,7 @@ namespace Scryber.PDF.Layout
                 var val = reset.Value(style);
                 while (null != val)
                 {
-                    this.ResetACounter(val, this.Component);
+                    this.ResetACounter(val, this.CounterComponent);
                     val = val.Next;
                 }
             }
@@ -402,10 +417,27 @@ namespace Scryber.PDF.Layout
                 var val = increment.Value(style);
                 while (null != val)
                 {
-                    this.IncrementACounter(val, this.Component);
+                    if (!this.IncrementACounter(val, this.CounterComponent))
+                        this.Context.TraceLog.Add(TraceLevel.Warning, LOG_CATEGORY, "The counter '" + val.Name + "' in the counter-increment of " + DescribeForLog(this.CounterComponent) + " was not found on the element or any of its parents, so it was not counted. Add a counter-reset for '" + val.Name + "' to a containing element.");
                     val = val.Next;
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns a short description of the component for the trace log e.g. div.ev-item#first
+        /// </summary>
+        private static string DescribeForLog(Component component)
+        {
+            var name = string.IsNullOrEmpty(component.ElementName) ? component.Type.ToString() : component.ElementName;
+
+            if (component is IStyledComponent styled && !string.IsNullOrEmpty(styled.StyleClass))
+                name += "." + styled.StyleClass.Trim().Replace(" ", ".");
+
+            if (!string.IsNullOrEmpty(component.ID))
+                name += "#" + component.ID;
+
+            return "'" + name + "'";
         }
 
         #endregion
@@ -634,7 +666,7 @@ namespace Scryber.PDF.Layout
 
                 case ContentDescriptorType.Counter:
                     var counterDesc = content as ContentCounterDescriptor;
-                    var counterValue = counterDesc.GetContent(this.Component);
+                    var counterValue = counterDesc.GetContent(this.CounterComponent);
                     if (!string.IsNullOrEmpty(counterValue))
                     {
                         text = new TextLiteral(counterValue);
@@ -644,7 +676,7 @@ namespace Scryber.PDF.Layout
                     break;
                 case ContentDescriptorType.Counters:
                     var countersDesc = content as ContentCountersDescriptor;
-                    var countersValue = countersDesc.GetContent(this.Component);
+                    var countersValue = countersDesc.GetContent(this.CounterComponent);
                     if (!string.IsNullOrEmpty(countersValue))
                     {
                         text = new TextLiteral(countersValue);
@@ -773,7 +805,8 @@ namespace Scryber.PDF.Layout
                 
             }
 
-            PDFArtefactRegistrationSet artefacts = comp.RegisterLayoutArtefacts(this.Context, full);
+            //names and outlines are not registered when only measuring the layout
+            PDFArtefactRegistrationSet artefacts = this.Context.IsMeasuring ? null : comp.RegisterLayoutArtefacts(this.Context, full);
 
             //perform the actual layout of the component with the full style
             this.DoLayoutAChild(comp, full);
@@ -1028,6 +1061,79 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
+        #region measuring layout helpers (snapshot and restore)
+
+        /// <summary>
+        /// Takes a copy of the child list of the component and all its descendants, so that any content added in a
+        /// measuring layout (::before and ::after) can be removed afterwards.
+        /// </summary>
+        protected static List<(IContainerComponent container, HashSet<Component> children)> SnapshotChildLists(IComponent root)
+        {
+            var all = new List<(IContainerComponent, HashSet<Component>)>();
+            AddChildLists(root, all);
+            return all;
+        }
+
+        protected static void AddChildLists(IComponent comp, List<(IContainerComponent, HashSet<Component>)> all)
+        {
+            if (comp is IContainerComponent container && container.HasContent)
+            {
+                var children = new HashSet<Component>();
+                foreach (Component child in container.Content)
+                    children.Add(child);
+                all.Add((container, children));
+
+                foreach (Component child in container.Content)
+                    AddChildLists(child, all);
+            }
+        }
+
+        protected static void RestoreChildLists(List<(IContainerComponent container, HashSet<Component> children)> all)
+        {
+            foreach (var (container, children) in all)
+            {
+                if (container.Content.Count == children.Count)
+                    continue;
+
+                for (int i = container.Content.Count - 1; i >= 0; i--)
+                {
+                    if (!children.Contains(container.Content[i]))
+                        container.Content.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Positioned (absolute) content is added to an open block, which may be outside the measuring block,
+        /// so the number of positioned regions on each open block is recorded, so any extra can be removed.
+        /// </summary>
+        protected static List<(PDFLayoutBlock block, int count)> SnapshotPositionedRegions(PDFLayoutBlock from)
+        {
+            var all = new List<(PDFLayoutBlock, int)>();
+            var block = from;
+            while (null != block)
+            {
+                all.Add((block, block.HasPositionedRegions ? block.PositionedRegions.Count : 0));
+                block = block.Parent as PDFLayoutBlock;
+            }
+            return all;
+        }
+
+        protected static void RestorePositionedRegions(List<(PDFLayoutBlock block, int count)> all)
+        {
+            foreach (var (block, count) in all)
+            {
+                if (!block.HasPositionedRegions)
+                    continue;
+
+                var regions = block.PositionedRegions;
+                while (regions.Count > count)
+                    regions.RemoveAt(regions.Count - 1);
+            }
+        }
+
+        #endregion
+
         #region protected virtual Style BuildFullStyle(Component forComponent)
 
         /// <summary>
@@ -1267,12 +1373,8 @@ namespace Scryber.PDF.Layout
                 {
                     this.UpdateInlineBlockPosition(positioned as PDFLayoutPositionedRegion, options);
                 }
-                
-                //If we are relative and we some transformations to apply
-                if (options.HasTransformation)
-                {
-                    ApplyRelativeTransformations(positioned, options);
-                }
+
+                //Any transformation does not change the space used - it is applied around the block when it is rendered.
                 
                 
             }
@@ -1869,109 +1971,6 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
-        #region protected virtual void ApplyRelativeTransformations(PDFLayoutRegion positioned, PDFPositionOptions pos)
-
-        /// <summary>
-        /// Takes into account any transformations on a relatively positioned elements adjusting the size of the region 
-        /// containing the component after the transformation has been applied.
-        /// </summary>
-        /// <param name="positioned"></param>
-        /// <param name="pos"></param>
-        protected virtual void ApplyRelativeTransformations(PDFLayoutRegion positioned, PDFPositionOptions pos)
-        {
-            if (null == pos)
-                throw new ArgumentNullException("pos");
-
-            if (null == positioned)
-                throw new ArgumentNullException("positioned");
-
-            if (pos.PositionMode == PositionMode.Static)
-                throw new ArgumentOutOfRangeException("pos.PositionMode", "Can only be Relative or Absolute");
-
-            //Get the block that sits in the positioned region
-            if (positioned.Contents == null || positioned.Contents.Count != 1)
-            {
-                if (this.Context.Conformance == ParserConformanceMode.Strict)
-                    throw new InvalidOperationException(Errors.CanOnlyTransformBlockComponents);
-                else
-                {
-                    Context.TraceLog.Add(TraceLevel.Error, LOG_CATEGORY, Errors.CanOnlyTransformBlockComponents);
-                    return;
-                }
-            }
-
-            PDFLayoutBlock relBlock = positioned.Contents[0] as PDFLayoutBlock;
-            if (null == relBlock)
-            {
-                if (this.Context.Conformance == ParserConformanceMode.Strict)
-                    throw new InvalidOperationException(Errors.CanOnlyTransformBlockComponents);
-                else
-                {
-                    Context.TraceLog.Add(TraceLevel.Error, LOG_CATEGORY, Errors.CanOnlyTransformBlockComponents);
-                    return;
-                }
-            }
-
-            this.Context.TraceLog.Add(TraceLevel.Verbose, LOG_CATEGORY, "Applying the Transformation matrix " + pos.Transformations.ToString() + " to the bounds for block " + relBlock.ToString());
-
-            //We need to adjust the size of the positioned region so it contains the transformed black as much as possible.
-
-            Scryber.Drawing.TransformOperationSet transform = pos.Transformations;
-            Rect bounds = new Rect(Point.Empty, relBlock.TotalBounds.Size); //relBlock.TotalBounds;
-
-            
-            var matrix = transform.GetTransformationMatrix(Context.Graphics.ContainerSize, pos.TransformationOrigin);
-            var transformed = matrix.TransformBounds(bounds);
-
-            Unit xpos = transformed.X;
-            Unit ypos = transformed.Y;
-
-            Unit height = transformed.Height;
-            Unit width = transformed.Width;
-
-            Unit xshift = Unit.Zero;
-            Unit yshift = Unit.Zero;
-
-            //move the position to zero and the shift to x - so any transforms will happen at the origin
-
-            xshift = new Unit(-xpos.PointsValue, PageUnits.Points);
-            xpos = 0;
-            
-
-            if (pos.X.HasValue)
-            {
-                //We have an explict x so we need to make sure we have that in the shift.
-                //and our total width is increased by this.
-
-                xshift += pos.X.Value;
-                width += pos.X.Value;
-            }
-
-            //move the position to zero and the shift to y
-             yshift = new Unit(-ypos.PointsValue, PageUnits.Points);
-            ypos = 0;
-            
-
-            if (pos.Y.HasValue)
-            {
-                //again if we have a y value add this.
-                yshift += pos.Y.Value;
-                height += pos.Y.Value;
-            }
-
-            //Set the transformed offset of the block to xshift and yshift (which will be applied in the block rendering.
-            relBlock.TransformedOffset = new Point(xshift, yshift);
-
-            //declare the used size as width and height (inc. and explicit positioning)
-            positioned.UsedSize = new Size(width, height);
-
-            //and total bounds is also width and height with a zero, zero x and y
-            positioned.TotalBounds = new Rect(xpos, ypos, width, height);
-
-        }
-
-        #endregion
-
         #region BeginNewXXXRegionForChild(posOptions, component, style)
 
         protected virtual PDFLayoutRegion BeginNewRelativeRegionForChild(PDFPositionOptions pos, IComponent comp, Style full)
@@ -2146,9 +2145,9 @@ namespace Scryber.PDF.Layout
                 var origRegion = containerRegion;
                 var origBlock = containerBlock;
 
-                if (position.OverflowAction == OverflowAction.Clip || this.IsLastInClippedBlock(containerRegion))
+                if (position.OverflowAction == OverflowAction.Clip || this.IsLastInClippedBlock(containerRegion) || this.Context.IsMeasuring)
                 {
-                    //We are ok to continue in a clipped block.
+                    //We are ok to continue in a clipped block, or when only measuring (as the layout is discarded).
                 }
                 else if (this.MoveToNextRegion(required, ref containerRegion, ref containerBlock, out newPageOrRegion))
                 {
@@ -2236,7 +2235,7 @@ namespace Scryber.PDF.Layout
 
         protected virtual void DoLayoutPageBreak(Component pgbreak, Style style, BreakContentType type)
         {
-            if(pgbreak == null || pgbreak.Visible == false)
+            if(pgbreak == null || pgbreak.Visible == false || this.Context.IsMeasuring)
                 return;
 
             switch (type)
@@ -2269,7 +2268,7 @@ namespace Scryber.PDF.Layout
         /// <param name="style">The full style of the page break</param>
         protected virtual void DoLayoutPageBreak(Component pgbreak, Style style)
         {
-            if (pgbreak.Visible == false)
+            if (pgbreak.Visible == false || this.Context.IsMeasuring)
                 return;
 
             PDFLayoutBlock block = this.DocumentLayout.CurrentPage.LastOpenBlock();
@@ -2337,7 +2336,7 @@ namespace Scryber.PDF.Layout
         /// <param name="style"></param>
         protected virtual void DoLayoutColumnBreak(Component colbreak, Style style)
         {
-            if (colbreak.Visible == false)
+            if (colbreak.Visible == false || this.Context.IsMeasuring)
                 return;
 
             PDFLayoutBlock block = this.DocumentLayout.CurrentPage.LastOpenBlock();
@@ -2520,32 +2519,36 @@ namespace Scryber.PDF.Layout
             avail.Height -= options.Margins.Top + options.Margins.Bottom + options.Padding.Top + options.Padding.Bottom;
             
 
-            Size sz = image.GetRequiredSizeForLayout(avail, this.Context, style);
-            
-            if (null != imgx.ImageData)
+            //Image data that lays out its own content (e.g. an svg) is laid out first, so that its natural size
+            //is known when the size of the image is calculated.
+            Size? dataSize = null;
+            ImageData data = imgx.ImageData;
+            if (data is Scryber.Imaging.ImageDataProxy proxy)
+                data = proxy.ImageData;
+
+            if (null != data && data is ILayoutComponent tolayout)
             {
-                var data = imgx.ImageData;
-                if(data is Scryber.Imaging.ImageDataProxy proxy)
-                    data = proxy.ImageData;
+                if(this.Context.ShouldLogVerbose)
+                    this.Context.TraceLog.Add(TraceLevel.Verbose, "Layout", "Laying out the image content for '" + data.SourcePath + " as it is implemenbting the ILayoutComponent interface");
 
-                if (null != data && data is ILayoutComponent tolayout)
+                dataSize = tolayout.GetRequiredSizeForLayout(avail, this.Context, style);
+            }
+
+            Size sz = image.GetRequiredSizeForLayout(avail, this.Context, style);
+
+            if (dataSize.HasValue)
+            {
+                var imgSz = dataSize.Value;
+
+                if (imgSz.Width > avail.Width || imgSz.Height > avail.Height)
                 {
-                    if(this.Context.ShouldLogVerbose)
-                        this.Context.TraceLog.Add(TraceLevel.Verbose, "Layout", "Laying out the image content for '" + data.SourcePath + " as it is implemenbting the ILayoutComponent interface");
-                    
-                    var imgSz = tolayout.GetRequiredSizeForLayout(avail, this.Context, style);
-
-                    if (imgSz.Width > avail.Width || imgSz.Height > avail.Height)
+                    if (data.AllowLayoutOverflow)
                     {
-                        if (data.AllowLayoutOverflow)
-                        {
-                            imgSz = sz;
-                        }
+                        imgSz = sz;
                     }
-                    
-                    sz = imgSz;
                 }
-                    
+
+                sz = imgSz;
             }
             
             AddComponentRunToLayoutWithSize(sz, image, style, ref linetoAddTo, options);
@@ -2837,6 +2840,12 @@ namespace Scryber.PDF.Layout
         /// <returns>True is we can move to another page.</returns>
         internal protected virtual bool MoveToNextRegion(Unit requiredHeight, ref PDFLayoutRegion region, ref PDFLayoutBlock block, out bool newPage)
         {
+            //A measuring layout is discarded, so it must never move on to another region or page
+            if (this.Context.IsMeasuring)
+            {
+                newPage = false;
+                return false;
+            }
 
             using (IDisposable record = Context.PerformanceMonitor.Record(PerformanceMonitorType.Content_Overflow, this.Component.UniqueID))
             {
@@ -3154,6 +3163,7 @@ namespace Scryber.PDF.Layout
             PDFLayoutBlock block = ((PDFLayoutBlock)joinToRegion.Parent).BeginNewBlock(this.Component, this, this.FullStyle, position.DisplayMode);
             block.InitRegions(total, position, options, this.Context);
             block.BlockRepeatIndex = repeatindex;
+            blockToClose.IsContinued = true;
             this.CurrentBlock = block;
 
             return block;
@@ -3172,6 +3182,9 @@ namespace Scryber.PDF.Layout
         /// <returns></returns>
         public virtual bool MoveToNextPage(IComponent initiator, Style inititorStyle, Stack<PDFLayoutBlock> depth, ref PDFLayoutRegion region, ref PDFLayoutBlock block)
         {
+            if (this.Context.IsMeasuring)
+                return false;
+
             return this.ParentEngine.MoveToNextPage(initiator, inititorStyle, depth, ref region, ref block);
         }
 

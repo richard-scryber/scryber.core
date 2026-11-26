@@ -100,23 +100,21 @@ namespace Scryber.UnitLayouts
 
         [TestCategory(TestCategoryName)]
         [TestMethod()]
-        [ExpectedException(typeof(InvalidOperationException))]
         public void HTMLCol_ApplyStyleToColumnCell_ColumnOffsetNotSet_Throws()
         {
             var col = new HTMLCol();
             col.Span = 0;
             // ColumnOffset is still -1 (default) - must throw before matching/applying anything.
-            col.ApplyStyleToColumnCell(0, new TableCell());
+            Assert.ThrowsExactly<InvalidOperationException>(() => col.ApplyStyleToColumnCell(0, new TableCell()));
         }
 
         [TestCategory(TestCategoryName)]
         [TestMethod()]
-        [ExpectedException(typeof(InvalidOperationException))]
         public void HTMLColGroup_ApplyStyleToColumnCell_ColumnOffsetNotSet_Throws()
         {
             var group = new HTMLColGroup();
             group.Span = 0;
-            group.ApplyStyleToColumnCell(0, new TableCell());
+            Assert.ThrowsExactly<InvalidOperationException>(() => group.ApplyStyleToColumnCell(0, new TableCell()));
         }
 
         #endregion
@@ -744,6 +742,421 @@ namespace Scryber.UnitLayouts
             Assert.AreEqual(100.0, cellA.Width.PointsValue, 0.5, "Column 0 should take its width from the matching <col width='100pt'>");
             Assert.AreEqual(200.0, cellB.Width.PointsValue, 0.5, "Column 1 should take its width from the matching <col width='200pt'>");
             Assert.AreEqual(180.0, cellC.Width.PointsValue, 0.5, "Column 2 should take its width from the matching <col width='180pt'>");
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
+        public void XHtml_PercentColGroup_ColSpanCellOverANeverSinglyOccupiedColumn_UsesFullSpannedWidth()
+        {
+            // Regression test: a column that is NEVER occupied by a standalone (colspan=1) cell in any
+            // row - because every row's cell crossing it is part of a colspan - previously had its
+            // percentage <col> width silently dropped. CalcExplicitSizes only ever picked up a column's
+            // width from an actual colspan=1 content cell sitting in it; GetMaxCellWidthForColumn (the
+            // fallback used by PushConsistentCellWidths) has the same restriction, so such a column
+            // collapsed to zero width and every colspan cell crossing it lost that column's contribution
+            // entirely - exactly the real-world shape reported against a CKEditor-style 3-column percentage
+            // colgroup (13.38% / 20.91% / 65.71%) with colspan=2 and colspan=3 "full width" form rows,
+            // where column 1 is never singly occupied by any row.
+            string xhtml = @"<?xml version='1.0' encoding='utf-8'?>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+<head>
+    <style>
+        @page { size: 600pt 400pt; margin: 10pt; }
+        table { width: 480pt; margin: 0; padding: 0; border-collapse: collapse; }
+        td { margin: 0; padding: 0; border: 1pt solid black; }
+    </style>
+</head>
+<body>
+<table>
+    <colgroup>
+        <col style='width:13.38%;' />
+        <col style='width:20.91%;' />
+        <col style='width:65.71%;' />
+    </colgroup>
+    <tr>
+        <td>Full Name:</td>
+        <td colspan='2'>Value</td>
+    </tr>
+    <tr>
+        <td colspan='3'>Full width row</td>
+    </tr>
+    <tr>
+        <td colspan='2'>Another value</td>
+        <td>Single cell</td>
+    </tr>
+</table>
+</body>
+</html>";
+
+            Document doc = ParseXhtml(xhtml);
+
+            using (var ms = DocStreams.GetOutputStream("ColGroup_Percent_ColSpan_Current.pdf"))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            var tblBlock = GetTableBlock(layout);
+            Assert.IsNotNull(tblBlock, "Table block should exist");
+            Assert.AreEqual(480.0, tblBlock.Width.PointsValue, 0.5, "Table should still be its explicit 480pt width");
+
+            var row0 = GetRowBlock(tblBlock, 0);
+            var row1 = GetRowBlock(tblBlock, 1);
+            var row2 = GetRowBlock(tblBlock, 2);
+
+            var nameCell = GetCellBlock(row0, 0);
+            var valueCell = GetCellBlock(row0, 1);
+            var fullWidthCell = GetCellBlock(row1, 0);
+            var anotherValueCell = GetCellBlock(row2, 0);
+            var singleCell = GetCellBlock(row2, 2);
+
+            Assert.AreEqual(480.0 * 0.1338, nameCell.Width.PointsValue, 0.5, "Column 0 should take its width from the matching 13.38% <col>");
+            Assert.AreEqual(480.0 * (0.2091 + 0.6571), valueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 1+2) should total column 1's 20.91% plus column 2's 65.71%, not just column 2's share");
+            Assert.AreEqual(480.0, fullWidthCell.Width.PointsValue, 0.5,
+                "The colspan=3 cell should span the full table width, including the never-singly-occupied column 1");
+            Assert.AreEqual(480.0 * (0.1338 + 0.2091), anotherValueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 0+1) should total column 0's 13.38% plus column 1's 20.91%");
+            Assert.AreEqual(480.0 * 0.6571, singleCell.Width.PointsValue, 0.5, "Column 2 should take its width from the matching 65.71% <col>");
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
+        public void XHtml_EmColGroup_ColSpanCellOverANeverSinglyOccupiedColumn_ResolvesAgainstFontSizeNotContainerWidth()
+        {
+            // Same never-singly-occupied-column shape as the percentage test above, but with an em-based
+            // <col> width on the always-spanned column. Em/rem/ex/viewport units need a different
+            // reference (font size, root font size, page size) than percent (container width) - this
+            // exercises the Unit.FlattenHorizontalValue fallback path rather than a simple percent divide.
+            // At 10pt body font-size, 5em = 50pt - nowhere near the (480pt) container width a naive
+            // percent-style calculation would have produced.
+            string xhtml = @"<?xml version='1.0' encoding='utf-8'?>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+<head>
+    <style>
+        @page { size: 600pt 400pt; margin: 10pt; }
+        table { width: 480pt; margin: 0; padding: 0; border-collapse: collapse; font-size: 10pt; }
+        td { margin: 0; padding: 0; border: 1pt solid black; }
+    </style>
+</head>
+<body>
+<table>
+    <colgroup>
+        <col style='width:100pt;' />
+        <col style='width:5em;' />
+        <col style='width:330pt;' />
+    </colgroup>
+    <tr>
+        <td>Full Name:</td>
+        <td colspan='2'>Value</td>
+    </tr>
+    <tr>
+        <td colspan='2'>Another value</td>
+        <td>Single cell</td>
+    </tr>
+</table>
+</body>
+</html>";
+
+            Document doc = ParseXhtml(xhtml);
+
+            using (var ms = DocStreams.GetOutputStream("ColGroup_Em_ColSpan_Current.pdf"))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            var tblBlock = GetTableBlock(layout);
+            var row0 = GetRowBlock(tblBlock, 0);
+            var row1 = GetRowBlock(tblBlock, 1);
+
+            var valueCell = GetCellBlock(row0, 1);
+            var anotherValueCell = GetCellBlock(row1, 0);
+            var singleCell = GetCellBlock(row1, 2);
+
+            Assert.AreEqual(50.0, 5 * 10.0, 0.0, "Sanity: 5em at 10pt font-size is 50pt");
+            Assert.AreEqual(100.0 + 50.0, anotherValueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 0+1) should total column 0's 100pt plus column 1's 5em (50pt at 10pt font-size)");
+            Assert.AreEqual(50.0 + 330.0, valueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 1+2) should total column 1's 5em (50pt) plus column 2's 330pt");
+            Assert.AreEqual(330.0, singleCell.Width.PointsValue, 0.5, "Column 2 should take its own 330pt width");
+
+            // If the fallback had flattened the <col>'s relative width in place (mutating the shared
+            // StyleValue via Style.Flatten()/SetValue(), rather than just reading it), the live <col>
+            // component's own style would now hold an absolute point value baked from this one layout's
+            // container width, instead of the original 5em the author wrote - corrupting it for any later
+            // reuse (re-layout, a second SaveAsPDF, another consumer walking the component tree, etc).
+            var colGroup = FindFirstDescendant<Scryber.Html.Components.HTMLColGroup>((IContainerComponent)doc);
+            Assert.IsNotNull(colGroup, "Should find the parsed colgroup");
+            var emCol = colGroup.Columns[1];
+            StyleValue<Unit> rawWidth;
+            Assert.IsTrue(emCol.Style.TryGetValue(StyleKeys.SizeWidthKey, out rawWidth), "The <col> should still have its own width style value");
+            Assert.AreEqual(PageUnits.EMHeight, rawWidth.Value(emCol.Style).Units,
+                "The <col>'s own width must remain in its original 'em' unit after layout, not be flattened in place to an absolute value");
+            Assert.AreEqual(5.0, rawWidth.Value(emCol.Style).Value, 0.0001,
+                "The <col>'s own width value must remain 5 (em), not be overwritten with a computed absolute point value");
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
+        public void XHtml_CalcColGroup_ColSpanCellOverANeverSinglyOccupiedColumn_ResolvesCalcExpression()
+        {
+            // Same never-singly-occupied-column shape, but with a calc() expression on the always-spanned
+            // column's width. Resolving via the real style pipeline (GetAppliedStyle + BuildColumnFullStyle)
+            // gets calc() support for free, rather than needing its own special-cased handling.
+            string xhtml = @"<?xml version='1.0' encoding='utf-8'?>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+<head>
+    <style>
+        @page { size: 600pt 400pt; margin: 10pt; }
+        table { width: 480pt; margin: 0; padding: 0; border-collapse: collapse; }
+        td { margin: 0; padding: 0; border: 1pt solid black; }
+    </style>
+</head>
+<body>
+<table>
+    <colgroup>
+        <col style='width:100pt;' />
+        <col style='width:calc(50% - 20pt);' />
+        <col style='width:280pt;' />
+    </colgroup>
+    <tr>
+        <td>Full Name:</td>
+        <td colspan='2'>Value</td>
+    </tr>
+    <tr>
+        <td colspan='2'>Another value</td>
+        <td>Single cell</td>
+    </tr>
+</table>
+</body>
+</html>";
+
+            Document doc = ParseXhtml(xhtml);
+
+            using (var ms = DocStreams.GetOutputStream("ColGroup_Calc_ColSpan_Current.pdf"))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            var tblBlock = GetTableBlock(layout);
+            var row0 = GetRowBlock(tblBlock, 0);
+            var row1 = GetRowBlock(tblBlock, 1);
+
+            var valueCell = GetCellBlock(row0, 1);
+            var anotherValueCell = GetCellBlock(row1, 0);
+
+            // calc(50% - 20pt) against the 480pt table = 240 - 20 = 220pt
+            Assert.AreEqual(100.0 + 220.0, anotherValueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 0+1) should total column 0's 100pt plus column 1's calc(50% - 20pt) = 220pt");
+            Assert.AreEqual(220.0 + 280.0, valueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 1+2) should total column 1's calc(50% - 20pt) = 220pt plus column 2's 280pt");
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
+        public void XHtml_VarColGroup_ColSpanCellOverANeverSinglyOccupiedColumn_ResolvesCssVariable()
+        {
+            // Same shape again, but the always-spanned column's width comes from a var() CSS custom
+            // property rather than a literal value - also resolved for free via the real style pipeline.
+            string xhtml = @"<?xml version='1.0' encoding='utf-8'?>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+<head>
+    <style>
+        @page { size: 600pt 400pt; margin: 10pt; }
+        :root { --col-b-width: 150pt; }
+        table { width: 480pt; margin: 0; padding: 0; border-collapse: collapse; }
+        td { margin: 0; padding: 0; border: 1pt solid black; }
+    </style>
+</head>
+<body>
+<table>
+    <colgroup>
+        <col style='width:100pt;' />
+        <col style='width:var(--col-b-width);' />
+        <col style='width:230pt;' />
+    </colgroup>
+    <tr>
+        <td>Full Name:</td>
+        <td colspan='2'>Value</td>
+    </tr>
+    <tr>
+        <td colspan='2'>Another value</td>
+        <td>Single cell</td>
+    </tr>
+</table>
+</body>
+</html>";
+
+            Document doc = ParseXhtml(xhtml);
+
+            using (var ms = DocStreams.GetOutputStream("ColGroup_Var_ColSpan_Current.pdf"))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            var tblBlock = GetTableBlock(layout);
+            var row0 = GetRowBlock(tblBlock, 0);
+            var row1 = GetRowBlock(tblBlock, 1);
+
+            var valueCell = GetCellBlock(row0, 1);
+            var anotherValueCell = GetCellBlock(row1, 0);
+
+            Assert.AreEqual(100.0 + 150.0, anotherValueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 0+1) should total column 0's 100pt plus column 1's var(--col-b-width) = 150pt");
+            Assert.AreEqual(150.0 + 230.0, valueCell.Width.PointsValue, 0.5,
+                "The colspan=2 cell (columns 1+2) should total column 1's var(--col-b-width) = 150pt plus column 2's 230pt");
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
+        public void XHtml_ColSpanCellWithColGroup_NestedContentUsesFullSpannedWidth_NotStartingColumnWidth()
+        {
+            // Regression test for a second, deeper bug behind the same real-world report as the
+            // never-singly-occupied-column tests above: GetMatchingColumnStyle only ever resolves a
+            // cell's STARTING column - for a colspan > 1 cell, merging that one column's width onto the
+            // cell's own style (BuildStyles) gave it a bogus "explicit width" (one column's share, not the
+            // full span). DoLayoutACell then took that at face value and forced the cell's own CONTENT
+            // layout (nested paragraphs/text) to it - even though the cell's outer box was already
+            // correctly sized to the full span by the separate _widths[]/DoLayoutRowCells geometry. The
+            // box looked right; wrapped text inside was squeezed into one column's width.
+            string xhtml = @"<?xml version='1.0' encoding='utf-8'?>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+<head>
+    <style>
+        @page { size: 600pt 800pt; margin: 20pt; }
+        table { width: 560pt; margin: 0; padding: 0; border-collapse: collapse; }
+        td { margin: 0; padding: 4pt; border: 1pt solid black; }
+        p { margin: 0; padding: 0; }
+    </style>
+</head>
+<body>
+<table>
+    <colgroup>
+        <col style='width:13.38%;' />
+        <col style='width:20.91%;' />
+        <col style='width:65.71%;' />
+    </colgroup>
+    <tr><td>Full Name:</td><td colspan='2'>&#160;</td></tr>
+    <tr><td colspan='3'>
+        <p>I have read the terms and conditions associated with this memorial bench scheme and in signing this application, agree to be bound by these terms.</p>
+    </td></tr>
+</table>
+</body>
+</html>";
+
+            Document doc = ParseXhtml(xhtml);
+
+            using (var ms = DocStreams.GetOutputStream("ColGroup_ColSpan_NestedContentWidth.pdf"))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            var tblBlock = GetTableBlock(layout);
+            var row1 = GetRowBlock(tblBlock, 1);
+            var cell = GetCellBlock(row1, 0);
+
+            Assert.AreEqual(560.0, cell.Width.PointsValue, 0.5, "The colspan=3 cell's outer box should be the full 560pt table width");
+
+            var paragraph = cell.Columns[0].Contents[0] as PDFLayoutBlock;
+            Assert.IsNotNull(paragraph, "The cell should contain a nested paragraph block");
+
+            // 560pt cell width - 2x4pt padding = 552pt. Column 0 alone (the bug) would be ~75pt.
+            Assert.AreEqual(552.0, paragraph.Width.PointsValue, 0.5,
+                "The nested paragraph's content width should be the full spanned cell width minus padding, not column 0's share alone");
+
+            var firstLine = paragraph.Columns[0].Contents[0] as PDFLayoutLine;
+            Assert.IsNotNull(firstLine, "The paragraph should contain at least one line");
+            Assert.IsTrue(firstLine.Width.PointsValue > 300.0,
+                "The first line should wrap at close to the full spanned width, not be squeezed into column 0's ~75pt share");
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
+        public void XHtml_FigureWrappedTable_TooTallForOnePage_SplitsAcrossPagesInsteadOfThrowing()
+        {
+            // Regression test: HTMLFigure used to set Overflow.Split = OverflowSplit.Never on every
+            // <figure> (added so an image and its caption wouldn't be separated across a page break).
+            // That also applied to a <figure>-wrapped table - forcing Scryber to treat the whole figure
+            // as one atomic, unsplittable block. When the table was too tall to fit in the remaining page
+            // space, the "move this whole block to the next page" path threw
+            // PDFLayoutException/InvalidOperationException ("the current item in this container has not
+            // been closed") instead of just letting the table split normally like any other table does.
+            string xhtml = @"<?xml version='1.0' encoding='utf-8'?>
+<html xmlns='http://www.w3.org/1999/xhtml'>
+<head>
+    <style>
+        @page { size: 600pt 400pt; margin: 20pt; }
+        table { margin: 0; padding: 0; border-collapse: collapse; }
+        td { margin: 0; padding: 4pt; border: 1pt solid black; }
+    </style>
+</head>
+<body>
+<figure class='table' style='width:100%;'>
+<table>
+    <colgroup>
+        <col style='width:30%;' />
+        <col style='width:70%;' />
+    </colgroup>
+    <tbody>
+        <tr><td>Row 1</td><td>Value 1</td></tr>
+        <tr><td>Row 2</td><td>Value 2</td></tr>
+        <tr><td>Row 3</td><td>Value 3</td></tr>
+        <tr><td>Row 4</td><td>Value 4</td></tr>
+        <tr><td>Row 5</td><td>Value 5</td></tr>
+        <tr><td>Row 6</td><td>Value 6</td></tr>
+        <tr><td>Row 7</td><td>Value 7</td></tr>
+        <tr><td>Row 8</td><td>Value 8</td></tr>
+        <tr><td>Row 9</td><td>Value 9</td></tr>
+        <tr><td>Row 10</td><td>Value 10</td></tr>
+        <tr><td>Row 11</td><td>Value 11</td></tr>
+        <tr><td>Row 12</td><td>Value 12</td></tr>
+        <tr><td>Row 13</td><td>Value 13</td></tr>
+        <tr><td>Row 14</td><td>Value 14</td></tr>
+        <tr><td>Row 15</td><td>Value 15</td></tr>
+        <tr><td>Row 16</td><td>Value 16</td></tr>
+        <tr><td>Row 17</td><td>Value 17</td></tr>
+        <tr><td>Row 18</td><td>Value 18</td></tr>
+        <tr><td>Row 19</td><td>Value 19</td></tr>
+        <tr><td>Row 20</td><td>Value 20</td></tr>
+    </tbody>
+</table>
+</figure>
+</body>
+</html>";
+
+            Document doc = ParseXhtml(xhtml);
+
+            using (var ms = DocStreams.GetOutputStream("Figure_TableSplitAcrossPages.pdf"))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            Assert.IsTrue(layout.AllPages.Count > 1, "A table too tall to fit in a <figure> on one page should split across pages, not throw");
+        }
+
+        private static T FindFirstDescendant<T>(IContainerComponent container) where T : class
+        {
+            if (container == null || !container.HasContent)
+                return null;
+
+            foreach (var item in container.Content)
+            {
+                if (item is T match)
+                    return match;
+
+                if (item is IContainerComponent child)
+                {
+                    var found = FindFirstDescendant<T>(child);
+                    if (found != null)
+                        return found;
+                }
+            }
+            return null;
         }
 
         [TestCategory(TestCategoryName)]

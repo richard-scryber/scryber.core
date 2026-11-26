@@ -32,9 +32,25 @@ namespace Scryber.Expressive.Functions.Conversion
             else if (objectToConvert is DateTime dt)
                 return (int)(dt.Ticks / TimeSpan.TicksPerMillisecond);
 
+            //text with a fraction (e.g. '10.6' from json) is read as a number (invariant), then rounded as a number is
+            if (objectToConvert is string text && !long.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out _)
+                && double.TryParse(text, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number))
+                return Convert.ToInt32(number);
+
             return Convert.ToInt32(objectToConvert, context.CurrentCulture);
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// Just a short name for integer, matching long, double and bool - int(value)
+    /// </summary>
+    public class IntFunction : IntegerFunction
+    {
+        public override string Name => "Int";
+
+        public IntFunction() : base()
+        { }
     }
 }

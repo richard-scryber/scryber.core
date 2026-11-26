@@ -77,20 +77,38 @@ namespace Scryber.Styles
 
         public static readonly StyleKey<Color> BorderColorKey = StyleKey.InternalCreateStyleValueKey<Color>((ObjectType)"colr", BorderItemKey);
 
+        public static readonly StyleKey<BoxDecorationBreak> BorderDecorationBreakKey = StyleKey.InternalCreateStyleValueKey<BoxDecorationBreak>((ObjectType)"bdbr", BorderItemKey);
+
         public static readonly StyleKey<Unit> BorderCornerRadiusKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"crad", BorderItemKey
-                                                                , new StyleKeyFlattenHorizontalValue());
+                                                                , new StyleKeyFlattenCornerRadiusValue());
 
         public static readonly StyleKey<Unit> BorderTopLeftRadiusKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"tlrd", BorderItemKey
-                                                                , new StyleKeyFlattenHorizontalValue());
+                                                                , new StyleKeyFlattenCornerRadiusValue());
 
         public static readonly StyleKey<Unit> BorderTopRightRadiusKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"trrd", BorderItemKey
-                                                                , new StyleKeyFlattenHorizontalValue());
+                                                                , new StyleKeyFlattenCornerRadiusValue());
 
         public static readonly StyleKey<Unit> BorderBottomLeftRadiusKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"blrd", BorderItemKey
-                                                                , new StyleKeyFlattenHorizontalValue());
+                                                                , new StyleKeyFlattenCornerRadiusValue());
 
         public static readonly StyleKey<Unit> BorderBottomRightRadiusKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"brrd", BorderItemKey
-                                                                , new StyleKeyFlattenHorizontalValue());
+                                                                , new StyleKeyFlattenCornerRadiusValue());
+
+        //The css outline (drawn outside the border, not the pdf document outline)
+
+        public static readonly StyleKey<Color> BorderOutlineColorKey = StyleKey.InternalCreateStyleValueKey<Color>((ObjectType)"ocol", BorderItemKey);
+
+        public static readonly StyleKey<LineType> BorderOutlineStyleKey = StyleKey.InternalCreateStyleValueKey<LineType>((ObjectType)"osty", BorderItemKey);
+
+        public static readonly StyleKey<Dash> BorderOutlineDashKey = StyleKey.InternalCreateStyleValueKey<Dash>((ObjectType)"odsh", BorderItemKey);
+
+        public static readonly StyleKey<Unit> BorderOutlineWidthKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"owid", BorderItemKey
+                                                               , new StyleKeyFlattenHorizontalValue());
+
+        public static readonly StyleKey<Unit> BorderOutlineOffsetKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"ooff", BorderItemKey
+                                                               , new StyleKeyFlattenHorizontalValue());
+
+        public static readonly StyleKey<BoxShadow[]> BorderBoxShadowKey = StyleKey.InternalCreateStyleValueKey<BoxShadow[]>((ObjectType)"bshd", BorderItemKey);
 
         public static readonly StyleKey<Dash> BorderDashKey = StyleKey.InternalCreateStyleValueKey<Dash>((ObjectType)"dash", BorderItemKey);
 
@@ -345,6 +363,11 @@ namespace Scryber.Styles
 
         public static readonly StyleKey<DisplayMode> PositionDisplayKey = StyleKey.InternalCreateStyleValueKey<DisplayMode>((ObjectType)"disp", PositionItemKey);
 
+        /// <summary>
+        /// The layout of the contents of an inline-block (display: inline-flex, inline-grid or inline-table), when it is not the same as a block.
+        /// </summary>
+        public static readonly StyleKey<DisplayMode> PositionDisplayInsideKey = StyleKey.InternalCreateStyleValueKey<DisplayMode>((ObjectType)"disi", PositionItemKey);
+
         //SVG - specific x, y, r, rx, ry, cx, cy.
         // The width and height style keys are from standard as per spec - need to check with the drawing ops for this.
 
@@ -429,6 +452,15 @@ namespace Scryber.Styles
 
         public static readonly StyleKey SizeItemKey = StyleKey.InternalCreateStyleItemKey(ObjectTypes.StyleSize, NOT_INHERITED);
 
+        public static readonly StyleKey<ObjectFit> SizeObjectFitKey = StyleKey.InternalCreateStyleValueKey<ObjectFit>((ObjectType)"ofit", SizeItemKey);
+
+        //The object position is a percent (of the free space) or an absolute length, so is not flattened.
+        public static readonly StyleKey<ObjectPosition> SizeObjectPositionXKey = StyleKey.InternalCreateStyleValueKey<ObjectPosition>((ObjectType)"opsx", SizeItemKey);
+
+        public static readonly StyleKey<ObjectPosition> SizeObjectPositionYKey = StyleKey.InternalCreateStyleValueKey<ObjectPosition>((ObjectType)"opsy", SizeItemKey);
+
+        public static readonly StyleKey<BoxSizing> SizeBoxSizingKey = StyleKey.InternalCreateStyleValueKey<BoxSizing>((ObjectType)"bxsz", SizeItemKey);
+
         public static readonly StyleKey<Unit> SizeWidthKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"widt", SizeItemKey
                                                                , new StyleKeyFlattenHorizontalValue());
 
@@ -496,10 +528,10 @@ namespace Scryber.Styles
         public static readonly StyleKey<string> TextNumberFormatKey = StyleKey.InternalCreateStyleValueKey<string>((ObjectType)"numf", TextItemKey);
 
         public static readonly StyleKey<Unit> TextWordSpacingKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"wspc", TextItemKey
-                                                                ,new StyleKeyFlattenFontValue());
+                                                                ,new StyleKeyFlattenOwnFontValue());
 
         public static readonly StyleKey<Unit> TextCharSpacingKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"cspc", TextItemKey
-                                                                ,new StyleKeyFlattenFontValue());
+                                                                ,new StyleKeyFlattenOwnFontValue());
 
         public static readonly StyleKey<double> TextHorizontalScaling = StyleKey.InternalCreateStyleValueKey<double>((ObjectType)"thsc", TextItemKey);
 
@@ -508,6 +540,27 @@ namespace Scryber.Styles
         public static readonly StyleKey<Scryber.Text.WordWrap> TextWordWrapKey = StyleKey.InternalCreateStyleValueKey<Scryber.Text.WordWrap>((ObjectType)"wrap", TextItemKey);
 
         public static readonly StyleKey<Scryber.Text.WordHyphenation> TextWordHyphenation = StyleKey.InternalCreateStyleValueKey<Scryber.Text.WordHyphenation>((ObjectType)"hyph", TextItemKey);
+
+        //Visibility is inherited, so shares the inherited text item key
+        public static readonly StyleKey<Visibility> TextVisibilityKey = StyleKey.InternalCreateStyleValueKey<Visibility>((ObjectType)"vsby", TextItemKey);
+
+        public static readonly StyleKey<BoxShadow[]> TextShadowKey = StyleKey.InternalCreateStyleValueKey<BoxShadow[]>((ObjectType)"tshd", TextItemKey);
+
+        public static readonly StyleKey<Scryber.Text.WordBreak> TextWordBreakKey = StyleKey.InternalCreateStyleValueKey<Scryber.Text.WordBreak>((ObjectType)"wbrk", TextItemKey);
+
+        public static readonly StyleKey<Scryber.Text.OverflowWrap> TextOverflowWrapKey = StyleKey.InternalCreateStyleValueKey<Scryber.Text.OverflowWrap>((ObjectType)"owrp", TextItemKey);
+
+        //The text to show when text is clipped (e.g. an ellipsis), on the inherited text item key so the text inside the clipped block uses it.
+        public static readonly StyleKey<string> TextOverflowTextKey = StyleKey.InternalCreateStyleValueKey<string>((ObjectType)"tovf", TextItemKey);
+
+        public static readonly StyleKey<Scryber.Text.TextTransform> TextTransformKey = StyleKey.InternalCreateStyleValueKey<Scryber.Text.TextTransform>((ObjectType)"ttrn", TextItemKey);
+
+        public static readonly StyleKey<Color> TextDecorationColorKey = StyleKey.InternalCreateStyleValueKey<Color>((ObjectType)"dcol", TextItemKey);
+
+        public static readonly StyleKey<Scryber.Text.TextDecorationStyle> TextDecorationStyleKey = StyleKey.InternalCreateStyleValueKey<Scryber.Text.TextDecorationStyle>((ObjectType)"dsty", TextItemKey);
+
+        public static readonly StyleKey<Unit> TextDecorationThicknessKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"dthk", TextItemKey
+                                                               , new StyleKeyFlattenFontValue());
 
         public static readonly StyleKey<Scryber.Text.TextDecoration> TextDecorationKey = StyleKey.InternalCreateStyleValueKey<Scryber.Text.TextDecoration>((ObjectType)"decr", TextItemKey);
 
@@ -660,6 +713,15 @@ namespace Scryber.Styles
         public static readonly StyleKey<int> TableCellColumnSpanKey = StyleKey.InternalCreateStyleValueKey<int>((ObjectType)"cols", TableItemKey);
 
         public static readonly StyleKey<int> TableCellRowSpanKey = StyleKey.InternalCreateStyleValueKey<int>((ObjectType)"rows", TableItemKey);
+
+        //border-collapse and border-spacing are inherited in css, so are on the inherited text item key.
+        public static readonly StyleKey<BorderCollapse> TableBorderCollapseKey = StyleKey.InternalCreateStyleValueKey<BorderCollapse>((ObjectType)"bcol", TextItemKey);
+
+        public static readonly StyleKey<Unit> TableBorderSpacingHorizontalKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"bsph", TextItemKey
+                                                               , new StyleKeyFlattenHorizontalValue());
+
+        public static readonly StyleKey<Unit> TableBorderSpacingVerticalKey = StyleKey.InternalCreateRelativeStyleValueKey<Unit>((ObjectType)"bspv", TextItemKey
+                                                               , new StyleKeyFlattenVerticalValue());
 
         public static readonly StyleKey<TableRowRepeat> TableRowRepeatKey = StyleKey.InternalCreateStyleValueKey<TableRowRepeat>((ObjectType)"rowr", TableItemKey);
 

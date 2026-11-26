@@ -33,16 +33,26 @@ namespace Scryber.Binding
         public void BindComponent(object sender, DataBindEventArgs args)
         {
             if (null == this.ItemValueProvider)
-                this.ItemValueProvider = args.Context.Items.ValueProvider(
+            {
+                var provider = args.Context.Items.ValueProvider(
                     args.Context.CurrentIndex,
-                    args.Context.DataStack.HasData ? args.Context.DataStack.Current : null, args.Context.DataStack);
+                    args.Context.DataStack.HasData ? args.Context.DataStack.Current : null, args.Context.DataStack,
+                    args.Context.CurrentIsLast, args.Context.CurrentKey);
+
+                //Document already implements IImageMetadataResolver - threaded through here (not
+                //referenced directly, Scryber.Expressive can't see Document) so meta() can reach
+                //it via the reserved ImageMetaVars.ResolverVar variable name.
+                if (args.Context.Document is Scryber.Drawing.IImageMetadataResolver resolver)
+                    provider.AddImageMetadataResolver(resolver);
+
+                this.ItemValueProvider = provider;
+            }
 
             object value;
 
+            //TryEvaluate has already logged (or thrown) if the expression could not be evaluated, so the property is just left unset.
             if (this.TryEvaluate(this.ItemValueProvider, sender, args.Context, out value))
                 this.SetPropertyValue(sender, value, Expression.ToString(), BoundTo, args.Context);
-            else
-                args.Context.TraceLog.Add(TraceLevel.Warning, "Expression Binding", "The expression '" + this.OriginalExpression + "' for '" + sender.ToString() + "' on property '" + this.BoundTo.Name + "' could not be evaluated ");
 
         }
 
@@ -67,7 +77,19 @@ namespace Scryber.Binding
                 string message = "The expression " + this.Expression.ToString() + " failed for '" + owner.ToString() + "' with id " + id;
                 result = false;
 
-                if (context.Conformance == ParserConformanceMode.Lax)
+                if (Scryber.Expressive.Exceptions.ExpressionErrors.IsSyntaxError(ex))
+                {
+                    //The expression itself is invalid (even if only found at evaluation) - raised in strict AND lax mode.
+                    //A PDFDataException is used so Component.DataBind does not consume it in lax mode.
+                    throw new Scryber.PDFDataException(message, ex);
+                }
+                else if (Scryber.Expressive.Exceptions.NullRootVariableException.IsCausedBy(ex))
+                {
+                    //The root variable (e.g. 'model') has not been set or is null - always logged as an error,
+                    //in strict or lax mode, and the property is left unset.
+                    context.TraceLog.Add(TraceLevel.Error, "Data Binding", message + ": " + ex.Message);
+                }
+                else if (context.Conformance == ParserConformanceMode.Lax)
                     context.TraceLog.Add(TraceLevel.Warning, "Data Binding", message + ": " + ex.Message);
                 else
                     throw new Scryber.PDFBindException(message, ex);
@@ -83,9 +105,9 @@ namespace Scryber.Binding
     public static class PDFItemCollectionExtensions
     {
 
-        public static ItemVariableProvider ValueProvider(this ItemCollection items, int index, object currentdata, DataStack stack)
+        public static ItemVariableProvider ValueProvider(this ItemCollection items, int index, object currentdata, DataStack stack, bool isLast = false, string key = null)
         {
-            return new ItemVariableProvider(items, index, currentdata, stack);
+            return new ItemVariableProvider(items, index, currentdata, stack, isLast, key);
         }
     }
 
@@ -95,10 +117,13 @@ namespace Scryber.Binding
         private ItemCollection _items;
         private object _currentData;
         private int _currentIndex;
+        private bool _isLast;
+        private string _key;
         private RelativeDimensions _relatives;
         private DataStack _stack;
         
         private RelativeToAbsoluteDimensionCallback _relativeCallback;
+        private Scryber.Drawing.IImageMetadataResolver _imageMetadataResolver;
 
 
         protected ItemCollection Items { get { return _items; } }
@@ -118,8 +143,10 @@ namespace Scryber.Binding
             get { return this._relativeCallback; }
         }
 
-        public ItemVariableProvider(ItemCollection items, int index, object currentData, DataStack stack)
+        public ItemVariableProvider(ItemCollection items, int index, object currentData, DataStack stack, bool isLast = false, string key = null)
         {
+            _isLast = isLast;
+            _key = key;
             if (null == items)
                 throw new ArgumentNullException(nameof(items));
             _items = items;
@@ -138,6 +165,11 @@ namespace Scryber.Binding
             this._relativeCallback = callback;
         }
 
+        public void AddImageMetadataResolver(Scryber.Drawing.IImageMetadataResolver resolver)
+        {
+            this._imageMetadataResolver = resolver;
+        }
+
         
 
         public bool TryGetValue(string variableName, out object value)
@@ -146,6 +178,16 @@ namespace Scryber.Binding
             {
                 value = this.CurrentIndex;
                 return null != value;
+            }
+            else if (variableName == AtKeyFunction.CurrentKeyVariableName)
+            {
+                value = this._key ?? string.Empty;
+                return true;
+            }
+            else if (variableName == AtLastFunction.CurrentLastVariableName)
+            {
+                value = this._isLast;
+                return true;
             }
             else if(variableName == CurrentDataExpression.CurrentDataVariableName)
             {
@@ -157,23 +199,8 @@ namespace Scryber.Binding
             {
                 if (this.DataStack.HasData)
                 {
-                    var currSource = this.DataStack.Source;
-                    var curr = this.DataStack.Current;
-
-                    this.DataStack.Pop();
-                    object parent = null;
-                    if (this.DataStack.HasData)
-                    {
-
-                        parent = this.DataStack.Current;
-                    }
-                    else
-                        parent = null;
-
-                    this.DataStack.Push(curr, currSource);
-
+                    this.DataStack.TryGetParent(out var parent);
                     value = parent;
-                    
                     return true;
                 }
                 else
@@ -185,6 +212,11 @@ namespace Scryber.Binding
             else if (variableName == UnitRelativeVars.RelativeCallbackVar)
             {
                 value = this._relativeCallback;
+                return null != value;
+            }
+            else if (variableName == Scryber.Drawing.ImageMetaVars.ResolverVar)
+            {
+                value = this._imageMetadataResolver;
                 return null != value;
             }
             else if(null != this.Relatives && this.Relatives.TryGetValue(variableName, out value))

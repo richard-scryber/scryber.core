@@ -139,6 +139,7 @@ namespace Scryber.PDF.Layout
 
                 int rowcount, columncount;
                 this.BuildStyles(out rowcount, out columncount);
+                this.ApplyTableBorderModel(rowcount, columncount);
 
                 if (this.Context.ShouldLogDebug)
                     this.Context.TraceLog.Add(TraceLevel.Debug, TableEngineLogCategory, "Styles Built with " + rowcount + " rows, and " + columncount + " columns");
@@ -237,6 +238,8 @@ namespace Scryber.PDF.Layout
 
 
 
+        private HashSet<TableRow> _countedRows;
+
         #region private PDFUnit DoLayoutTableRow(PDFTableRow row, int index)
 
         /// <summary>
@@ -273,13 +276,22 @@ namespace Scryber.PDF.Layout
                 rowRef = rowRef.Clone();
                 this.AllCells.CurrentGrid.HeaderRows.Add(rowRef);
             }
+            else
+            {
+                //Counters on the row (counter-increment and counter-reset) are only updated once for the row, even if it is laid out again
+                if (null == _countedRows)
+                    _countedRows = new HashSet<TableRow>();
+
+                if (!this.Context.IsMeasuring && _countedRows.Add(row))
+                    this.EnsureCounterUpdatesForStyle(rowStyle);
+            }
                            
 
             
 
 
             PDFArtefactRegistrationSet artefacts = null;
-            if (!repeating)
+            if (!repeating && !this.Context.IsMeasuring)
                 artefacts = row.RegisterLayoutArtefacts(this.Context, rowStyle);
 
 
@@ -751,7 +763,7 @@ namespace Scryber.PDF.Layout
 
             Scryber.Styles.Style full = cref.FullStyle;
 
-            PDFArtefactRegistrationSet artefacts = cell.RegisterLayoutArtefacts(this.Context, full);
+            PDFArtefactRegistrationSet artefacts = this.Context.IsMeasuring ? null : cell.RegisterLayoutArtefacts(this.Context, full);
 
             //Call the base implementation to actually layout the cell.
             this.DoLayoutACell(cref, cell, full, colindex, rowindex, repeating);
@@ -898,6 +910,14 @@ namespace Scryber.PDF.Layout
                     continue;
                 }
 
+                //A collapsed row is removed from the table (and its space), as with display none.
+                if (rowfull.GetValue(StyleKeys.TextVisibilityKey, Visibility.Visible) == Visibility.Collapse)
+                {
+                    this.StyleStack.Pop();
+                    row.Visible = false;
+                    continue;
+                }
+
                 rowapplieds.Add(rowapplied);
                 rowfulls.Add(rowfull);
 
@@ -963,6 +983,20 @@ namespace Scryber.PDF.Layout
                         {
                             var blank = new Style();
                             colStyle.Style.MergeInto(blank);
+
+                            // GetMatchingColumnStyle only ever resolves the cell's STARTING column - for a
+                            // colspan > 1 cell, that one column's width is not the cell's own rendered
+                            // width (the sum of every column it spans, computed separately in
+                            // DoLayoutRowCells/_widths and applied directly to the cell's layout region).
+                            // Merging it in anyway would narrow the cell's full style to a single column's
+                            // share; DoLayoutACell then takes that bogus "explicit width" at face value and
+                            // forces the cell's own CONTENT layout to it, even though the cell's outer box
+                            // is correctly sized to the full span - the box looks right, but any wrapped
+                            // text/nested content inside is squeezed into one column's width. Drop it here
+                            // so only a genuine author-set width on the cell/td itself can win.
+                            if (cell.CellColumnSpan > 1)
+                                blank.RemoveValue(StyleKeys.SizeWidthKey);
+
                             cellapplied.MergeInto(blank);
                             cellapplied = blank;
                         }
@@ -1145,6 +1179,27 @@ namespace Scryber.PDF.Layout
             return null;
         }
 
+        /// <summary>
+        /// Finds the real, still document-attached col/colgroup component covering the given column
+        /// index - unlike GetMatchingColumnStyle, which only returns a throwaway scratch copy of its
+        /// style values. Needed wherever the column's width (or any other property) must go through the
+        /// real style-resolution pipeline (GetAppliedStyle/BuildColumnFullStyle) for correct CSS cascade,
+        /// inheritance and variable (calc()/var()) scope, rather than just the flat values
+        /// ApplyStyleToColumnCell copies across.
+        /// </summary>
+        private HTMLColBase GetMatchingColumnComponent(int columnIndex)
+        {
+            var defs = this.GetColumnDefinitions();
+            foreach (var def in defs)
+            {
+                var found = def.GetMatchingColumnComponent(columnIndex);
+                if (found != null)
+                    return found;
+            }
+
+            return null;
+        }
+
         #endregion
 
         #region private void AdjustRowspanCellHeights()
@@ -1240,6 +1295,35 @@ namespace Scryber.PDF.Layout
             Unit root = Font.DefaultFontSize;
 
             return this.Context.StyleStack.GetFullStyle(cell, pageSize, new ParentComponentSizer(this.GetTableContainerSize), fontSize, root);
+        }
+
+        #endregion
+
+        #region protected virtual Style BuildColumnFullStyle(HTMLColBase col, PDFTextRenderOptions tablefont)
+
+        /// <summary>
+        /// Builds the full (flattened) style for a &lt;col&gt;/&lt;colgroup&gt; column definition, using
+        /// exactly the same resolution path as BuildRowFullStyle/BuildCellFullStyle - so percentage, em,
+        /// rem, viewport units, calc() and var() all resolve the same way they would for any other styled
+        /// component, rather than hand-rolling a second, partial implementation of relative-unit handling
+        /// for just this one case.
+        /// NOTE: The column's own applied style should be on the style stack before this method is
+        /// called (see BuildCellFullStyle's identical note), so that it can be inherited from.
+        /// </summary>
+        /// <param name="col">The real, still document-attached col/colgroup component - not a scratch
+        /// copy of its style - so CSS cascade, inheritance and variable scope resolve correctly.</param>
+        /// <param name="tablefont">The font options used for em/rem/ex percentage calculations.</param>
+        protected virtual Style BuildColumnFullStyle(HTMLColBase col, PDFTextRenderOptions tablefont)
+        {
+            var page = this.DocumentLayout.CurrentPage;
+
+            Size pageSize = page.Size.Size;
+
+            Size fontSize = new Size(tablefont.GetZeroCharWidth(), tablefont.GetSize());
+
+            Unit root = Font.DefaultFontSize;
+
+            return this.Context.StyleStack.GetFullStyle(col, pageSize, new ParentComponentSizer(this.GetTableContainerSize), fontSize, root);
         }
 
         #endregion
@@ -1677,6 +1761,49 @@ namespace Scryber.PDF.Layout
                 }
             }
 
+            // A column that is never covered by a standalone (ColumnSpan == 1) content cell - e.g. because
+            // every row's cell crossing it is part of a colspan - never has its width captured by the loop
+            // above, even when a <col>/<colgroup> explicitly defines one: GetMaxCellWidthForColumn (used
+            // later by PushConsistentCellWidths as the non-explicit fallback) only measures actual
+            // single-column content cells too, so such a column collapses to zero width, and every colspan
+            // cell crossing it silently loses that column's contribution. Fall back to the matching column
+            // definition's own width for any column still unresolved at this point.
+            //
+            // Resolved via the real style-resolution pipeline (GetAppliedStyle + BuildColumnFullStyle,
+            // exactly as BuildRowFullStyle/BuildCellFullStyle do for a row/cell) rather than hand-rolling
+            // relative-unit handling here - this gets percent/em/rem/viewport units, calc() and var() all
+            // resolved the same way they would be for any other styled component, for free. It reads the
+            // real, still document-attached <col> component (GetMatchingColumnComponent), not the scratch
+            // copy GetMatchingColumnStyle returns - GetFullStyle needs the component on the live style
+            // stack to inherit from, and a disconnected scratch component has no ancestor chain or
+            // variable scope for var() to resolve against.
+            if (columncount > 0)
+            {
+                var tableFontOptions = this.FullStyle.CreateTextOptions();
+
+                for (int h = 0; h < columncount; h++)
+                {
+                    if (widths[h].Explicit)
+                        continue;
+
+                    HTMLColBase colComponent = this.GetMatchingColumnComponent(h);
+                    if (null == colComponent)
+                        continue;
+
+                    Style colApplied = colComponent.GetAppliedStyle();
+                    this.StyleStack.Push(colApplied);
+                    Style colFull = this.BuildColumnFullStyle(colComponent, tableFontOptions);
+                    this.StyleStack.Pop();
+
+                    var colPos = colFull.CreatePostionOptions(this.Context.PositionDepth > 0);
+                    if (colPos.Width.HasValue && colPos.Width.Value > Unit.Zero)
+                    {
+                        widths[h].Size = colPos.Width.Value;
+                        widths[h].Explicit = true;
+                    }
+                }
+            }
+
             // now take account of the spanned cells to see if we calculate the explicit widths across multiple columns.
             ApplySpannedWidths(widths, spanned);
 
@@ -2084,6 +2211,47 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
+        // -----------------------------------------------------------------------
+        // Shared by LayoutEngineCSSTable and LayoutEngineFlexGrid - both wrap loose
+        // content into a TableCell-derived container (AnonymousCell / GridCell
+        // respectively) as that content's sole contents. A display:inline-block child
+        // - authored instead of the correct display:table-cell for a CSS table, or
+        // simply as an ordinary grid item's own display value - currently renders with
+        // its content missing once placed as the sole content of a TableCell-derived
+        // container. Being the ONLY content there, inline vs block makes no visual
+        // difference, so rather than leave it silently blank we're lenient and flip it
+        // to block, which those containers render correctly.
+        //
+        // GetAppliedStyle() lazily computes and caches its result (Component.
+        // _appliedStyle) - setting the component's own local .Style property after
+        // that cache is already populated (as it will be by the time either engine's
+        // synthetic-structure building runs, well after the earlier Style Resolution
+        // pipeline stage) has no effect on what later reads of GetAppliedStyle()
+        // return. So instead of setting comp.Style, this overrides the display value
+        // directly on the SAME cached Style instance the caller already retrieved via
+        // GetAppliedStyle().
+        //
+        // StyleBase.SetValue(key, value) itself does NOT invalidate StyleFull's own
+        // secondary caches (_pos/_text/_pgsize/_borders, populated the first time
+        // something calls DoCreatePositionOptions/DoCreateTextOptions/etc. on this
+        // exact instance) - it only mutates/adds the raw StyleValue entry. If position
+        // options for this component had already been requested by anything earlier in
+        // the pipeline (a width/measurement pre-pass, for instance), a stale
+        // PDFPositionOptions with the old InlineBlock-derived DisplayMode would
+        // otherwise survive this override untouched. StyleFull.ClearFullRefs() is the
+        // public reset for exactly those caches, so it's called unconditionally after
+        // the raw value is set - a no-op if nothing had cached yet (confirmed the
+        // common case: Component.GetAppliedStyle() normally returns a plain,
+        // uncached Style, not a StyleFull - StyleFull is built later, by the
+        // StyleStack, during actual layout), but correctness-critical if something had.
+        protected static void NormalizeLooseInlineBlockDisplay(Style appliedStyle, DisplayMode display)
+        {
+            if (display == DisplayMode.InlineBlock)
+            {
+                appliedStyle.SetValue(StyleKeys.PositionDisplayKey, DisplayMode.Block);
+                (appliedStyle as StyleFull)?.ClearFullRefs();
+            }
+        }
 
     }
 }

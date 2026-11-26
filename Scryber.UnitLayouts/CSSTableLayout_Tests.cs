@@ -24,6 +24,19 @@ namespace Scryber.UnitLayouts
             _layout = args.Context.GetLayout<PDFLayoutDocument>();
         }
 
+        /// <summary>
+        /// A bare stand-in for what a {{#each}}/{{#with}} repeat instance compiles to
+        /// (Scryber.Data.TemplateInstance : ContainerComponent, IInvisibleContainer) -
+        /// deliberately just a ContainerComponent, not also a Panel/IPDFViewPortComponent
+        /// (unlike InvisibleFlexContainer, which is a Panel and takes a different layout
+        /// dispatch path per its own doc comment), so it matches the real shape of the
+        /// reported bug rather than a different existing use of the same interface.
+        /// </summary>
+        private class TestInvisibleContainer : ContainerComponent, IInvisibleContainer
+        {
+            public TestInvisibleContainer() : base(ObjectTypes.Template) { }
+        }
+
         // -----------------------------------------------------------------------
         // Helpers
         // -----------------------------------------------------------------------
@@ -664,6 +677,423 @@ namespace Scryber.UnitLayouts
             double xBeta  = blockBeta.TotalBounds.X.PointsValue;
             Assert.AreEqual(xAlpha, xBeta, 1.0,
                 "Both blocks share the same left edge in normal block flow");
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void CSSTable_AnonymousRow_LooseBlockContent_NotDropped()
+        {
+            // Regression: a plain block-level child (not display:table-row/table-cell) placed
+            // directly inside a display:table container must be wrapped in an anonymous
+            // row+cell by the CSS anonymous-box algorithm, not silently discarded. This is
+            // exactly the shape CKEditor produces for an inline image -
+            // <figure class="image"><img></figure> with ".image { display:table }" and the
+            // img left as a plain display:block child - which was vanishing from layout
+            // entirely (and from the generated PDF's image resources) before this fix.
+            var html = @"<html xmlns=""http://www.w3.org/1999/xhtml"">
+<body>
+  <div style=""display:table; width:600pt;"">
+    <div>Gamma</div>
+  </div>
+</body>
+</html>";
+
+            using var docParsed = Document.ParseDocument(new System.IO.StringReader(html),
+                Scryber.ParseSourceType.DynamicContent);
+
+            using (var ms = DocStreams.GetOutputStream("CSSTable_AnonymousRow_LooseBlockContent.pdf"))
+            {
+                docParsed.LayoutComplete += Doc_LayoutComplete;
+                docParsed.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout, "Layout should complete");
+            var pageRegion = _layout.AllPages[0].ContentBlock.Columns[0];
+
+            var text = CollectText(pageRegion);
+            Assert.IsTrue(text.Contains("Gamma"),
+                "Loose block content directly inside a display:table container must not be dropped from layout");
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void CSSTable_Figure_DisplayTable_WrappingImage_IsRegisteredAndRendered()
+        {
+            // The reported real-world bug: a designer-authored <figure style="display:table; width:...">
+            // wrapping a bare <img> (CKEditor's shape for a captioned/sized image). Confirms the image is
+            // not just "not dropped from layout" (covered by the loose-content test above) but actually
+            // gets registered as a real PDF image XObject resource and rendered.
+            const string png1x1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+            var html = $@"<html xmlns=""http://www.w3.org/1999/xhtml"">
+<body>
+  <figure style=""display:table; width:200pt;"">
+    <img src=""data:image/png;base64,{png1x1}"" style=""width:50pt;height:50pt;"" />
+  </figure>
+</body>
+</html>";
+
+            using var docParsed = Document.ParseDocument(new System.IO.StringReader(html),
+                Scryber.ParseSourceType.DynamicContent);
+
+            using (var ms = DocStreams.GetOutputStream("CSSTable_Figure_DisplayTable_WrappingImage.pdf"))
+            {
+                docParsed.LayoutComplete += Doc_LayoutComplete;
+                docParsed.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout, "Layout should complete");
+
+            var found = false;
+            foreach (var rsrc in docParsed.SharedResources)
+            {
+                if (rsrc.ResourceType == Scryber.PDF.Resources.PDFResource.XObjectResourceType)
+                {
+                    found = true;
+                    break;
+                }
+            }
+            Assert.IsTrue(found, "The image inside the <figure style='display:table'> should be registered as a PDF XObject resource, not silently dropped");
+        }
+
+        // -----------------------------------------------------------------------
+        // A table-row nested one level inside an IInvisibleContainer (the shape a
+        // {{#each}}/{{#with}} repeat instance produces around its own children -
+        // per IInvisibleContainer's own contract, its children should be laid out
+        // as if they were direct children of the table).
+        // -----------------------------------------------------------------------
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void CSSTable_RowNestedInInvisibleContainer_JoinsSharedColumnGrid()
+        {
+            var doc   = CreateDoc(out var pg);
+            var table = CreateCSSTable(pg);
+
+            // Header row - a direct child of the table, as normal.
+            var headerRow = AddRow(table);
+            AddCell(headerRow, height: 40, label: "SKU");
+            AddCell(headerRow, height: 40, label: "Note");
+
+            // Data row wrapped in an IInvisibleContainer, standing in for a
+            // {{#each}}/{{#with}} repeat instance sitting directly inside the
+            // display:table container - the row itself is one level deeper than
+            // a direct child of the table.
+            var wrapper = new TestInvisibleContainer();
+            table.Contents.Add(wrapper);
+
+            var dataRow = new Panel();
+            dataRow.Style.Position.DisplayMode = DisplayMode.TableRow;
+            ((IContainerComponent)wrapper).Content.Add(dataRow);
+            AddCell(dataRow, height: 40, label: "One");
+            AddCell(dataRow, height: 40, label: "static note");
+
+            using (var ms = DocStreams.GetOutputStream("CSSTable_RowNestedInInvisibleContainer.pdf"))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout);
+            var pageRegion = _layout.AllPages[0].ContentBlock.Columns[0];
+            var tableBlock = GetTableBlock(pageRegion);
+            Assert.IsNotNull(tableBlock, "Table block should exist");
+
+            var tableRegion = tableBlock.Columns[0];
+            Assert.AreEqual(2, tableRegion.Contents.Count, "The table should have two row blocks - the wrapper must not swallow the nested row into a single anonymous cell");
+
+            var headerRowBlock = tableRegion.Contents[0] as PDFLayoutBlock;
+            var dataRowBlock   = tableRegion.Contents[1] as PDFLayoutBlock;
+            Assert.IsNotNull(headerRowBlock, "Header row block should exist");
+            Assert.IsNotNull(dataRowBlock, "Data row block (nested in the invisible container) should exist");
+
+            // Without the fix, the nested row is swallowed whole into one anonymous
+            // cell, so this would be 1, not 2.
+            Assert.AreEqual(2, dataRowBlock.Columns.Length, "The nested row should still produce 2 real cells, not get collapsed into a single anonymous cell");
+
+            // Both rows are part of the same shared column grid, so corresponding
+            // columns should line up with the same width and x-position.
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.AreEqual(headerRowBlock.Columns[i].TotalBounds.Width.PointsValue,
+                    dataRowBlock.Columns[i].TotalBounds.Width.PointsValue, 1.0,
+                    $"Column {i} should have the same width in both rows");
+                Assert.AreEqual(headerRowBlock.Columns[i].TotalBounds.X.PointsValue,
+                    dataRowBlock.Columns[i].TotalBounds.X.PointsValue, 1.0,
+                    $"Column {i} should start at the same x-position in both rows");
+            }
+
+            StringAssert.Contains(CollectText(dataRowBlock.Columns[0]), "One", "Cell 0 text");
+            StringAssert.Contains(CollectText(dataRowBlock.Columns[1]), "static note", "Cell 1 text");
+        }
+        
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void CSSTable_AnonymousTable_CSSParsed_BoundRows()
+        {
+            // Binding test for the display:table with a header row and multiple item rows
+            var html = $@"<html xmlns=""http://www.w3.org/1999/xhtml"">
+<head>
+    <style>
+        .td {{ border: solid 1px blue;  }}
+    </style>
+</head>
+<body style='padding:20pt'>
+  <div style=""display:table; border: solid 2px green; margin-bottom: 5pt"">
+    <div style=""display:table-row; padding:4pt;"">
+        <div style='display:table-cell;' >Head 1</div>
+        <div style='display:table-cell;' >Head 2</div>
+    </div>
+    {{{{#each items}}}}
+    <div style=""display:table-row; padding:4pt;"">
+        <div class='td' style='display:table-cell;' >{{{{this.name}}}}</div>
+        <div class='td' style='display:table-cell;' >{{{{this.value}}}}</div>
+    </div>
+    {{{{/each}}}}
+  </div>
+</body>
+</html>";
+
+            using var docParsed = Document.ParseDocument(new System.IO.StringReader(html),
+                Scryber.ParseSourceType.DynamicContent);
+
+            var items = new [] {
+                new { name = "First", value = "1" },
+                new { name = "Second", value = "2" },
+                new { name = "Third", value = "3" },
+                new { name = "Fourth", value = "4" },
+                new { name = "Fifth", value = "5" }
+            };
+
+            docParsed.Params["items"] = items;
+
+            using (var ms = DocStreams.GetOutputStream("CSSTable_AnonymousTable_CSSParsed_BoundRows.pdf"))
+            {
+                docParsed.LayoutComplete += Doc_LayoutComplete;
+                docParsed.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout, "Layout should complete");
+            var pageRegion = _layout.AllPages[0].ContentBlock.Columns[0];
+            var tableBlock = GetTableBlock(pageRegion);
+            Assert.IsNotNull(tableBlock, "Table block should exist");
+
+            var tableRegion = tableBlock.Columns[0];
+
+            // 1 header row + 5 bound item rows. If the trailing ForEach binding-template
+            // marker isn't skipped, it shows up here as a 7th, spurious empty row.
+            Assert.AreEqual(6, tableRegion.Contents.Count,
+                "Table should have 1 header row + 5 bound item rows, and no extra row for the ForEach marker");
+
+            var headerRow = tableRegion.Contents[0] as PDFLayoutBlock;
+            Assert.IsNotNull(headerRow, "Header row block should exist");
+            Assert.AreEqual(2, headerRow.Columns.Length, "Header row should have 2 cells");
+            StringAssert.Contains(CollectText(headerRow.Columns[0]), "Head 1", "Header cell 0 text");
+            StringAssert.Contains(CollectText(headerRow.Columns[1]), "Head 2", "Header cell 1 text");
+
+            var expectedRows = new[]
+            {
+                ("First", "1"), ("Second", "2"), ("Third", "3"), ("Fourth", "4"), ("Fifth", "5")
+            };
+
+            for (int i = 0; i < expectedRows.Length; i++)
+            {
+                var rowBlock = tableRegion.Contents[i + 1] as PDFLayoutBlock;
+                Assert.IsNotNull(rowBlock, $"Bound row {i} block should exist");
+                Assert.AreEqual(2, rowBlock.Columns.Length,
+                    $"Bound row {i} should have exactly 2 cells, not an extra empty cell from the ForEach marker");
+                StringAssert.Contains(CollectText(rowBlock.Columns[0]), expectedRows[i].Item1, $"Bound row {i} name cell");
+                StringAssert.Contains(CollectText(rowBlock.Columns[1]), expectedRows[i].Item2, $"Bound row {i} value cell");
+            }
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void CSSTable_AnonymousTable_CSSParsed_BoundRowsAndCells()
+        {
+            // Binding test for the display:table with a header row and multiple item rows
+            var html = $@"<html xmlns=""http://www.w3.org/1999/xhtml"">
+<head>
+    <style>
+        .td {{ border: solid 1px blue;  }}
+    </style>
+</head>
+<body style='padding:20pt'>
+  <div style=""display:table; border: solid 2px green; margin-bottom: 5pt"">
+    <div style=""display:table-row; padding:4pt;"">
+        <div style='display:table-cell;' >Head 1</div>
+        <div style='display:table-cell;' >Head Child 1</div>
+        <div style='display:table-cell;' >Head Child 2</div>
+    </div>
+    {{{{#each items}}}}
+    <div style=""display:table-row; padding:4pt;"">
+        <div class='td' style='display:table-cell;' >{{{{this.outerName}}}}</div>
+        {{{{#each children}}}}
+        <div class='td' style='display:table-cell;' >{{{{this.innername}}}}</div>
+        {{{{/each}}}}
+    </div>
+    {{{{/each}}}}
+  </div>
+</body>
+</html>";
+
+            using var docParsed = Document.ParseDocument(new System.IO.StringReader(html),
+                Scryber.ParseSourceType.DynamicContent);
+
+            var items = new [] {
+                new { outerName = "First", children = new [] { new {innername = "First Child 1"}, new {innername = "Second Child 1"} } },
+                new { outerName = "Second", children = new [] { new {innername = "First Child 2"}, new {innername = "Second Child 2"} }},
+                new { outerName = "Third", children = new [] { new {innername = "First Child 3"}, new {innername = "Second Child 3"} } },
+                new { outerName = "Fourth", children = new [] { new {innername = "First Child 4"}, new {innername = "Second Child 4"} } },
+                new { outerName = "Fifth", children = new [] { new {innername = "First Child 5"}, new {innername = "Second Child 5"} } }
+            };
+
+            docParsed.Params["items"] = items;
+
+            using (var ms = DocStreams.GetOutputStream("CSSTable_AnonymousTable_CSSParsed_BoundRowsAndCells.pdf"))
+            {
+                docParsed.LayoutComplete += Doc_LayoutComplete;
+                docParsed.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout, "Layout should complete");
+            var pageRegion = _layout.AllPages[0].ContentBlock.Columns[0];
+            var tableBlock = GetTableBlock(pageRegion);
+            Assert.IsNotNull(tableBlock, "Table block should exist");
+
+            var tableRegion = tableBlock.Columns[0];
+
+            // 1 header row + 5 bound item rows. If the trailing ForEach binding-template
+            // marker (outer OR inner) isn't skipped, it shows up as a spurious row and/or
+            // a spurious 4th cell on each bound row.
+            Assert.AreEqual(6, tableRegion.Contents.Count,
+                "Table should have 1 header row + 5 bound item rows, and no extra row for the outer ForEach marker");
+
+            var headerRow = tableRegion.Contents[0] as PDFLayoutBlock;
+            Assert.IsNotNull(headerRow, "Header row block should exist");
+            Assert.AreEqual(3, headerRow.Columns.Length, "Header row should have 3 cells");
+            StringAssert.Contains(CollectText(headerRow.Columns[0]), "Head 1", "Header cell 0 text");
+            StringAssert.Contains(CollectText(headerRow.Columns[1]), "Head Child 1", "Header cell 1 text");
+            StringAssert.Contains(CollectText(headerRow.Columns[2]), "Head Child 2", "Header cell 2 text");
+
+            var expectedRows = new[]
+            {
+                ("First",  "First Child 1",  "Second Child 1"),
+                ("Second", "First Child 2",  "Second Child 2"),
+                ("Third",  "First Child 3",  "Second Child 3"),
+                ("Fourth", "First Child 4",  "Second Child 4"),
+                ("Fifth",  "First Child 5",  "Second Child 5"),
+            };
+
+            for (int i = 0; i < expectedRows.Length; i++)
+            {
+                var rowBlock = tableRegion.Contents[i + 1] as PDFLayoutBlock;
+                Assert.IsNotNull(rowBlock, $"Bound row {i} block should exist");
+                Assert.AreEqual(3, rowBlock.Columns.Length,
+                    $"Bound row {i} should have exactly 3 cells (outerName + 2 children), not an extra empty cell from the inner ForEach marker");
+                StringAssert.Contains(CollectText(rowBlock.Columns[0]), expectedRows[i].Item1, $"Bound row {i} outerName cell");
+                StringAssert.Contains(CollectText(rowBlock.Columns[1]), expectedRows[i].Item2, $"Bound row {i} first child cell");
+                StringAssert.Contains(CollectText(rowBlock.Columns[2]), expectedRows[i].Item3, $"Bound row {i} second child cell");
+            }
+        }
+
+        // -----------------------------------------------------------------------
+        // display's CSS3 two-value support must not disturb an existing single-
+        // keyword value (including a hyphenated one like table-cell) when it's
+        // followed by further declarations in the same style attribute - the
+        // parser must stop reading additional "display" tokens at the ';'
+        // boundary rather than accidentally consuming the next property's name.
+        // -----------------------------------------------------------------------
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void CSSTable_SingleKeywordDisplay_FollowedByOtherDeclarations_StillParsesAndApplies()
+        {
+            var html = @"<html xmlns=""http://www.w3.org/1999/xhtml"">
+<body style='padding:20pt'>
+  <div style=""display:table; border: solid 2px green;"">
+    <div style=""display:table-row;"">
+        <div style='display:table-cell; padding:6pt; border: solid 1px blue;'>Alpha</div>
+        <div style='display:table-cell; padding:6pt; border: solid 1px red;'>Beta</div>
+    </div>
+  </div>
+</body>
+</html>";
+
+            using var docParsed = Document.ParseDocument(new System.IO.StringReader(html),
+                Scryber.ParseSourceType.DynamicContent);
+
+            using (var ms = DocStreams.GetOutputStream("CSSTable_SingleKeywordDisplay_FollowedByOtherDeclarations.pdf"))
+            {
+                docParsed.LayoutComplete += Doc_LayoutComplete;
+                docParsed.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout, "Layout should complete");
+            var pageRegion = _layout.AllPages[0].ContentBlock.Columns[0];
+            var tableBlock = GetTableBlock(pageRegion);
+            Assert.IsNotNull(tableBlock, "display:table-cell (followed by padding/border) should still be recognised and produce a table cell");
+
+            var rowBlock = tableBlock.Columns[0].Contents[0] as PDFLayoutBlock;
+            Assert.IsNotNull(rowBlock, "Row block should exist");
+            Assert.AreEqual(2, rowBlock.Columns.Length, "Two table-cells should still produce 2 columns");
+
+            StringAssert.Contains(CollectText(rowBlock.Columns[0]), "Alpha", "Cell 0 text");
+            StringAssert.Contains(CollectText(rowBlock.Columns[1]), "Beta", "Cell 1 text");
+
+            // padding:6pt after display: in the same declaration must still have been parsed -
+            // if the display parser had over-consumed into the next token, the cell would
+            // collapse to its unpadded content width instead.
+            var cell0Width = rowBlock.Columns[0].TotalBounds.Width.PointsValue;
+            Assert.IsTrue(cell0Width > 20, "Cell 0 should be wider than its bare text - padding declared after display must still apply");
+        }
+
+        // -----------------------------------------------------------------------
+        // Loose display:inline-block content sitting directly inside a display:table-row
+        // (i.e. authored instead of the correct display:table-cell) - currently renders
+        // with the anonymous cell's content missing entirely. Reproduction first.
+        // -----------------------------------------------------------------------
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void CSSTable_InlineBlockLooseInTableRow_TreatedAsBlock()
+        {
+            var html = @"<html xmlns=""http://www.w3.org/1999/xhtml"">
+<body style='padding:20pt'>
+  <div style=""display:table; border: solid 2px green;"">
+    <div style=""display:table-row;"">
+        <div style='display:table-cell; padding:6pt; border: solid 1px blue;'>Alpha</div>
+        <div style='display:inline-block; width:80pt; padding:6pt; border: solid 1px red;'>Beta</div>
+    </div>
+  </div>
+</body>
+</html>";
+
+            using var docParsed = Document.ParseDocument(new System.IO.StringReader(html),
+                Scryber.ParseSourceType.DynamicContent);
+
+            using (var ms = DocStreams.GetOutputStream("CSSTable_InlineBlockLooseInTableRow_TreatedAsBlock.pdf"))
+            {
+                docParsed.LayoutComplete += Doc_LayoutComplete;
+                docParsed.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout, "Layout should complete");
+            var pageRegion = _layout.AllPages[0].ContentBlock.Columns[0];
+            var tableBlock = GetTableBlock(pageRegion);
+            Assert.IsNotNull(tableBlock, "Table block should exist");
+
+            var rowBlock = tableBlock.Columns[0].Contents[0] as PDFLayoutBlock;
+            Assert.IsNotNull(rowBlock, "Row block should exist");
+            Assert.AreEqual(2, rowBlock.Columns.Length,
+                "The table-cell and the loose inline-block sibling should still produce 2 columns");
+
+            StringAssert.Contains(CollectText(rowBlock.Columns[0]), "Alpha", "Cell 0 (real table-cell) text");
+
+            // Authored instead of display:table-cell - being the only content in an anonymous
+            // cell, whether it's inline or block makes no visual difference, so we're lenient
+            // and treat it as block rather than leaving it silently blank.
+            StringAssert.Contains(CollectText(rowBlock.Columns[1]), "Beta",
+                "Cell 1 (loose inline-block, treated leniently as block) text should render");
         }
     }
 }

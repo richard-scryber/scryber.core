@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Scryber.Drawing;
 
 namespace Scryber.Styles
@@ -224,6 +224,53 @@ namespace Scryber.Styles
         }
     }
     
+    /// <summary>
+    /// Flattens a corner radius. A percentage is of the width of the box the radius is for, as in css,
+    /// so it uses the explicit width of the style if there is one, otherwise the width of the container.
+    /// The radius is also limited when it is drawn, so it can never be larger than the box.
+    /// </summary>
+    public class StyleKeyFlattenCornerRadiusValue : StyleKeyFlattenValue<Unit>
+    {
+        public StyleKeyFlattenCornerRadiusValue() : base(PreferredFlattenDimension.Width)
+        {
+
+        }
+
+        public override Unit FlattenValue(Unit relative, Size page, Size container, Size font, Unit rootFont)
+        {
+            return StyleKeyFlattenUnitValue.FlattenHorizontalValue(relative, page, container, font, rootFont);
+        }
+
+        public override void SetFlattenedValue(Style onStyle, StyleKey<Unit> key, Size page, Size container, Size font, Unit rootFont)
+        {
+            StyleValue<Unit> all;
+            if (onStyle.TryGetValue(key, out all))
+            {
+                Unit dim = all.Value(onStyle);
+                if (dim.IsRelative)
+                {
+                    Size basis = container;
+
+                    if (dim.Units == PageUnits.Percent && onStyle.TryGetValue(StyleKeys.SizeWidthKey, out StyleValue<Unit> width))
+                    {
+                        Unit own = width.Value(onStyle);
+                        if (own.IsRelative)
+                            own = StyleKeyFlattenUnitValue.FlattenHorizontalValue(own, page, container, font, rootFont);
+
+                        if (!own.IsRelative && !Unit.IsAutoValue(own) && own.PointsValue > 0)
+                            basis = new Size(own, container.Height);
+                    }
+
+                    all.SetValue(StyleKeyFlattenUnitValue.FlattenHorizontalValue(dim, page, basis, font, rootFont));
+                }
+                else
+                {
+                    all.SetValue(dim);
+                }
+            }
+        }
+    }
+
     public class StyleKeyFlattenVerticalValue : StyleKeyFlattenValue<Unit>
     {
 
@@ -287,6 +334,37 @@ namespace Scryber.Styles
                     all.SetValue(dim);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Flattens a value relative to the font size of the style itself (e.g. letter-spacing: -0.04em), rather than the inherited font size.
+    /// </summary>
+    public class StyleKeyFlattenOwnFontValue : StyleKeyFlattenFontValue
+    {
+        public override void SetFlattenedValue(Style onStyle, StyleKey<Unit> key, Size page, Size container, Size font, Unit rootFont)
+        {
+            base.SetFlattenedValue(onStyle, key, page, container, GetOwnFontSize(onStyle, page, container, font, rootFont), rootFont);
+        }
+
+        /// <summary>
+        /// Returns the font size of the style, flattened against the inherited font size if it is relative.
+        /// The width (used for ex and ch) keeps the same proportion to the height.
+        /// </summary>
+        public static Size GetOwnFontSize(Style onStyle, Size page, Size container, Size font, Unit rootFont)
+        {
+            if (!onStyle.TryGetValue(StyleKeys.FontSizeKey, out StyleValue<Unit> size))
+                return font;
+
+            var own = size.Value(onStyle);
+            if (own.IsRelative)
+                own = StyleKeyFlattenUnitValue.FlattenFontValue(own, page, container, font, rootFont);
+
+            if (own.PointsValue <= 0 || font.Height.PointsValue <= 0)
+                return font;
+
+            var factor = own.PointsValue / font.Height.PointsValue;
+            return new Size(font.Width.PointsValue * factor, own.PointsValue);
         }
     }
 

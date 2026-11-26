@@ -511,7 +511,11 @@ namespace Scryber.Html.Components
                 
                 if (contents != null)
                 {
-                    if (contents.Count == 1 && contents[0] is HTMLDocument doc)
+                    //A whole document can have whitespace or stray content around it (e.g. a new line after the doctype).
+                    //The document must be unwrapped, or it is laid out as a document within the page,
+                    //and anything around it is dropped when the contents are replaced.
+                    var doc = FindDocument(contents);
+                    if (null != doc)
                     {
                         if (allowOuterHtml)
                         {
@@ -559,6 +563,19 @@ namespace Scryber.Html.Components
             }
 
             return all;
+        }
+
+        /// <summary>
+        /// Returns the first html document in the contents, or null if there is not one.
+        /// </summary>
+        private static HTMLDocument FindDocument(ComponentList contents)
+        {
+            foreach (var item in contents)
+            {
+                if (item is HTMLDocument doc)
+                    return doc;
+            }
+            return null;
         }
 
         private HTMLArticle WrapContentsInArticle(HTMLDocument doc)

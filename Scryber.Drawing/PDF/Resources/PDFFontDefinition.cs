@@ -326,6 +326,11 @@ namespace Scryber.PDF.Resources
         /// Returns the PDFFontWidths for this font definition
         /// </summary>
         /// <returns></returns>
+        /// <remarks>
+        /// The non-standard, non-Unicode branch returns this definition's OWN widths instance,
+        /// and definitions are cached process-wide, so the returned object is shared between
+        /// concurrently rendering documents. It must stay free of per-call mutable state.
+        /// </remarks>
         public override PDFFontWidths GetWidths()
         {
 
@@ -830,16 +835,7 @@ namespace Scryber.PDF.Resources
         private static bool IsEmbeddable(Scryber.OpenType.TTFFile ttf)
         {
             Scryber.OpenType.SubTables.OS2Table os2 = ttf.Tables.WindowsMetrics;
-
-            if (os2.FSType == Scryber.OpenType.FontRestrictions.InstallableEmbedding)
-                return true;
-            else if ((os2.FSType & Scryber.OpenType.FontRestrictions.NoEmbedding) > 0)
-                return false;
-            else if ((os2.FSType & Scryber.OpenType.FontRestrictions.PreviewPrintEmbedding) > 0 ||
-                     (os2.FSType & Scryber.OpenType.FontRestrictions.EditableEmbedding) > 0)
-                return true;
-            else
-                return false;
+            return PDFOpenTypeFontDefinition.IsEmbeddable(os2.FSType);
 
         }
 

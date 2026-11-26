@@ -124,10 +124,9 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestMethod()]
         [TestCategory("Expressions")]
         [TestCategory("String")]
-        [ExpectedException(typeof(Expressive.Exceptions.ExpressiveException))]
         public void Substring_StartIndexOutOfRange_ThrowsException()
         {
-            EvaluateExpression<string>("substring('test', 10, 2)");
+            Assert.ThrowsExactly<Expressive.Exceptions.ExpressiveException>(() => EvaluateExpression<string>("substring('test', 10, 2)"));
         }
 
         #endregion
@@ -749,6 +748,7 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestCategory("String")]
         public void Format_Currency_FormatsCorrectly()
         {
+            using var culture = new CultureScope("en-US");
             var result = EvaluateExpression<string>("format(1234.56, 'C2')");
             Assert.IsTrue(result.Contains("1,234.56") || result.Contains("1234.56"));
         }
@@ -758,6 +758,7 @@ namespace Scryber.Core.UnitTests.Expressions
         [TestCategory("String")]
         public void Format_Number_FormatsWithDecimals()
         {
+            using var culture = new CultureScope("en-US");
             var result = EvaluateExpression<string>("format(1234.5678, 'N2')");
             Assert.IsTrue(result.Contains("1,234.57") || result.Contains("1234.57"));
         }

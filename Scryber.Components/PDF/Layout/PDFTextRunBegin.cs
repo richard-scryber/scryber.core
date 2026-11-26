@@ -481,9 +481,9 @@ namespace Scryber.PDF.Layout
 
             var arrangemnt = GetTextArrangement(context, writer);
             
-            RenderRunForPaintOrder(boxorder.First, bounds, arrangemnt, context, writer);
-            RenderRunForPaintOrder(boxorder.Second, bounds, arrangemnt, context, writer);
-            RenderRunForPaintOrder(boxorder.Third, bounds, arrangemnt, context, writer);
+            RenderRunForPaintOrder(boxorder.First, bounds, arrangemnt, context, writer, cursor);
+            RenderRunForPaintOrder(boxorder.Second, bounds, arrangemnt, context, writer, cursor);
+            RenderRunForPaintOrder(boxorder.Third, bounds, arrangemnt, context, writer, cursor);
 
             context.Graphics.MoveTextCursor(cursor, true);
             this.StartTextCursor = cursor;
@@ -494,7 +494,7 @@ namespace Scryber.PDF.Layout
             return null;
         }
 
-        private void RenderRunForPaintOrder(PaintOrders order, Rect bounds, ComponentMultiArrangement arrangement, PDFRenderContext context, PDFWriter writer)
+        private void RenderRunForPaintOrder(PaintOrders order, Rect bounds, ComponentMultiArrangement arrangement, PDFRenderContext context, PDFWriter writer, Size cursor)
         {
 
             if (order == PaintOrders.Fill)
@@ -505,6 +505,9 @@ namespace Scryber.PDF.Layout
             }
             else if (order == PaintOrders.Markers)
             {
+                //shadows are drawn behind the text, in their own text objects
+                if (null != this.TextRenderOptions.Shadows && this.TextRenderOptions.FillBrush != null)
+                    this.RenderTextShadows(context, writer, bounds, arrangement, cursor);
 
                 context.Graphics.SaveGraphicsState();
                 context.Graphics.BeginText();
@@ -524,6 +527,87 @@ namespace Scryber.PDF.Layout
 
                 if (this.ShouldRenderBorder(context))
                     this.RenderTextBorder(context, writer, arrangement);
+            }
+        }
+
+        /// <summary>
+        /// Draws the text-shadow(s) of the run, by drawing the text again in each shadow color and offset (and with blur, a ring of copies).
+        /// The first shadow is on top, so they are drawn in reverse.
+        /// </summary>
+        private void RenderTextShadows(PDFRenderContext context, PDFWriter writer, Rect bounds, ComponentMultiArrangement arrangement, Size cursor)
+        {
+            var shadows = this.TextRenderOptions.Shadows;
+            var textColor = Scryber.Drawing.StandardColors.Black;
+            if (this.TextRenderOptions.FillBrush is PDFSolidBrush solidText)
+                textColor = solidText.Color;
+
+            //The runs to draw again (the text, new lines and spacers between this run and its end)
+            var runs = new List<PDFLayoutRun>();
+            bool inside = false;
+            foreach (PDFLayoutLine line in this.Lines)
+            {
+                foreach (PDFLayoutRun run in line.Runs)
+                {
+                    if (run == this)
+                        inside = true;
+                    else if (run is PDFTextRunEnd end && end.Start == this)
+                    {
+                        inside = false;
+                        break;
+                    }
+                    else if (inside && (run is PDFTextRunCharacter || run is PDFTextRunNewLine || run is PDFTextRunSpacer || run is PDFTextRunProxy))
+                        runs.Add(run);
+                }
+                if (!inside && runs.Count > 0)
+                    break;
+            }
+
+            if (runs.Count == 0)
+                return;
+
+            if (null != arrangement)
+                bounds.Size = arrangement.RenderBounds.Size;
+
+            for (int i = shadows.Length - 1; i >= 0; i--)
+            {
+                var shadow = shadows[i];
+                var color = shadow.Color ?? textColor;
+
+                //a ring of copies around the shadow position for a blur
+                double blur = shadow.Blur.PointsValue;
+                int copies = blur > 0 ? 9 : 1;
+                double opacity = Math.Min(1.0, Math.Max(0.0, shadow.Opacity));
+                double copyOpacity = copies == 1 ? opacity : 1.0 - Math.Pow(1.0 - opacity, 1.0 / copies);
+
+                for (int c = 0; c < copies; c++)
+                {
+                    double dx = shadow.OffsetX.PointsValue;
+                    double dy = shadow.OffsetY.PointsValue;
+
+                    //the first is the center, the others are around it
+                    if (c > 0)
+                    {
+                        double angle = (Math.PI * 2.0 * (c - 1)) / (copies - 1);
+                        dx += Math.Cos(angle) * blur / 2.0;
+                        dy += Math.Sin(angle) * blur / 2.0;
+                    }
+
+                    var options = this.TextRenderOptions.Clone();
+                    options.FillBrush = new PDFSolidBrush(color, copyOpacity);
+                    options.Stroke = null;
+                    options.Shadows = null;
+
+                    context.Graphics.SaveGraphicsState();
+                    context.Graphics.BeginText();
+                    context.Graphics.SetTextRenderOptions(options, bounds);
+                    context.Graphics.MoveTextCursor(new Size(cursor.Width + new Unit(dx, PageUnits.Points), cursor.Height + new Unit(dy, PageUnits.Points)), true);
+
+                    foreach (var run in runs)
+                        run.OutputToPDF(context, writer);
+
+                    context.Graphics.EndText();
+                    context.Graphics.RestoreGraphicsState();
+                }
             }
         }
 
@@ -1186,13 +1270,25 @@ namespace Scryber.PDF.Layout
         public static double UnderlineOffsetFactor = 6.0;
         public static double StrikeThroughOffset = 0.4;
 
+        /// <summary>
+        /// Gets the thickness for the decoration lines, which is either explicitly set, or based on the font size.
+        /// </summary>
+        private Unit GetDecorationThickness()
+        {
+            if (this.TextRenderOptions.DecorationThickness.HasValue && !this.TextRenderOptions.DecorationThickness.Value.IsRelative
+                && this.TextRenderOptions.DecorationThickness.Value > Unit.Zero)
+                return this.TextRenderOptions.DecorationThickness.Value;
+
+            return this.TextRenderOptions.Font.Size / ThicknessFactor;
+        }
+
         public void RenderUnderlines(PDFTextRunEnd end, PDFRenderContext context, PDFWriter writer)
         {
 
             Unit offsetV = this.TextRenderOptions.GetAscent() / UnderlineOffsetFactor;
-            Unit linethickness = this.TextRenderOptions.Font.Size / ThicknessFactor;
+            Unit linethickness = this.GetDecorationThickness();
 
-            this.RenderTextDecoration(end, context, writer, offsetV, linethickness);
+            this.RenderTextDecoration(end, context, writer, offsetV, linethickness, 1);
         }
 
         public void RenderStrikeThrough(PDFTextRunEnd end, PDFRenderContext context, PDFWriter writer)
@@ -1201,19 +1297,78 @@ namespace Scryber.PDF.Layout
             Unit offsetV = new Unit(-this.TextRenderOptions.GetAscent().PointsValue * StrikeThroughOffset,
                 PageUnits.Points);
 
-            Unit linethickness = this.TextRenderOptions.Font.Size / ThicknessFactor;
-            this.RenderTextDecoration(end, context, writer, offsetV, linethickness);
+            Unit linethickness = this.GetDecorationThickness();
+            this.RenderTextDecoration(end, context, writer, offsetV, linethickness, 0);
         }
 
         public void RenderOverLines(PDFTextRunEnd end, PDFRenderContext context, PDFWriter writer)
         {
             Unit offsetV = new Unit(-this.TextRenderOptions.GetAscent().PointsValue, PageUnits.Points);
-            Unit linethickness = this.TextRenderOptions.Font.Size / ThicknessFactor;
-            this.RenderTextDecoration(end, context, writer, offsetV, linethickness);
+            Unit linethickness = this.GetDecorationThickness();
+            this.RenderTextDecoration(end, context, writer, offsetV, linethickness, -1);
+        }
+
+        /// <summary>
+        /// Draws a decoration line between the points in the style of the text options (solid, double, dotted, dashed or wavy).
+        /// </summary>
+        /// <param name="direction">1 for below the offset (underline), -1 for above (overline), 0 for around it (strike through). Used for the second line of a double.</param>
+        private void DrawDecorationLine(PDFRenderContext context, Point start, Point end, Unit thickness, int direction)
+        {
+            switch (this.TextRenderOptions.DecorationStyle)
+            {
+                case Text.TextDecorationStyle.Double:
+                    {
+                        double gap = thickness.PointsValue * 1.0;
+                        double first = direction == 0 ? -gap : 0.0;
+                        double second = direction == 0 ? gap : (2.0 * gap * direction);
+                        context.Graphics.DrawLine(start.X, start.Y + new Unit(first, PageUnits.Points), end.X, end.Y + new Unit(first, PageUnits.Points));
+                        context.Graphics.DrawLine(start.X, start.Y + new Unit(second, PageUnits.Points), end.X, end.Y + new Unit(second, PageUnits.Points));
+                        break;
+                    }
+                case Text.TextDecorationStyle.Wavy:
+                    {
+                        context.Graphics.DrawWavyLine(start, end, thickness * 1.5, thickness * 6);
+                        break;
+                    }
+                default:
+                    //solid, and the dots and dashes (which are set on the pen)
+                    context.Graphics.DrawLine(start, end);
+                    break;
+            }
+        }
+
+        private PDFPen CreateDecorationPen(Unit thickness)
+        {
+            var opts = this.TextRenderOptions;
+
+            PDFPen pen;
+            if (opts.DecorationColor.HasValue)
+            {
+                pen = PDFPen.Create(opts.DecorationColor.Value, thickness);
+                if (opts.FillBrush is PDFSolidBrush solid)
+                    pen.Opacity = solid.Opacity;
+            }
+            else
+                pen = PDFPen.Create(opts.FillBrush, thickness);
+
+            if (opts.DecorationStyle == Text.TextDecorationStyle.Dotted || opts.DecorationStyle == Text.TextDecorationStyle.Dashed)
+            {
+                var t = Math.Max(1.0, thickness.PointsValue);
+                int[] pattern;
+                if (opts.DecorationStyle == Text.TextDecorationStyle.Dotted)
+                    pattern = new[] { (int)Math.Round(t), (int)Math.Round(t * 2) };
+                else
+                    pattern = new[] { (int)Math.Round(t * 3), (int)Math.Round(t * 2) };
+
+                if (pen is PDFSolidPen solidPen)
+                    pen = new PDFDashPen(new Dash(pattern, 0), solidPen.Color, thickness) { Opacity = pen.Opacity };
+            }
+
+            return pen;
         }
 
         protected virtual void RenderTextDecoration(PDFTextRunEnd endRun, PDFRenderContext context, PDFWriter writer,
-            Unit vOffset, Unit linethickness)
+            Unit vOffset, Unit linethickness, int direction)
         {
             if (context.ShouldLogDebug)
                 context.TraceLog.Begin(TraceLevel.Debug, "Text Decoration", "Starting to render text decorations");
@@ -1227,7 +1382,7 @@ namespace Scryber.PDF.Layout
                 return;
             }
             
-            PDFPen pen = PDFPen.Create(brush, linethickness);
+            PDFPen pen = this.CreateDecorationPen(linethickness);
 
             context.Graphics.SaveGraphicsState();
             pen.SetUpGraphics(context.Graphics, this.TotalBounds);
@@ -1260,7 +1415,7 @@ namespace Scryber.PDF.Layout
                             Point start = new Point(linestart.X + linewidth, linestart.Y);
                             Point end = new Point(linestart.X + linewidth + chars.Width + chars.ExtraSpace,
                                 linestart.Y);
-                            context.Graphics.DrawLine(start, end);
+                            this.DrawDecorationLine(context, start, end, linethickness, direction);
                             if (context.ShouldLogDebug)
                                 context.TraceLog.Add(TraceLevel.Debug, "Text Decoration",
                                     "Drawn line from " + start + " to " + end);
@@ -1292,7 +1447,7 @@ namespace Scryber.PDF.Layout
                             PDFTextRunProxy chars = (PDFTextRunProxy)run;
                             Point start = new Point(linestart.X + linewidth, linestart.Y);
                             Point end = new Point(linestart.X + linewidth + chars.Width, linestart.Y);
-                            context.Graphics.DrawLine(start, end);
+                            this.DrawDecorationLine(context, start, end, linethickness, direction);
                             if (context.ShouldLogDebug)
                                 context.TraceLog.Add(TraceLevel.Debug, "Text Decoration",
                                     "Drawn line from " + start + " to " + end);

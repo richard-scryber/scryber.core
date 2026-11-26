@@ -107,6 +107,7 @@ namespace Scryber.Styles.Parsing
         protected void AttachVariableBindingExpression(Style style, string variable, string value, ContextBase context)
         {
             StyleVariableExpression expression = new StyleVariableExpression(variable, value);
+            expression.ValidateExpression();
             style.DataBinding += expression.BindValue;
             
             style.AddVariable(expression);
@@ -206,6 +207,24 @@ namespace Scryber.Styles.Parsing
             all.Add(CSSStyleItems.PaddingInlineStart, new CSSPaddingInlineStartParser());
             all.Add(CSSStyleItems.PaddingInlineEnd, new CSSPaddingInlineEndParser());
 
+            all.Add(CSSStyleItems.MarginBlockAll, new CSSUnitSidesParser(CSSStyleItems.MarginBlockAll, false, StyleKeys.MarginsTopKey, StyleKeys.MarginsBottomKey));
+            all.Add(CSSStyleItems.MarginBlockStart, new CSSThicknessKeyParser(CSSStyleItems.MarginBlockStart, StyleKeys.MarginsTopKey));
+            all.Add(CSSStyleItems.MarginBlockEnd, new CSSThicknessKeyParser(CSSStyleItems.MarginBlockEnd, StyleKeys.MarginsBottomKey));
+            all.Add(CSSStyleItems.PaddingBlockAll, new CSSUnitSidesParser(CSSStyleItems.PaddingBlockAll, false, StyleKeys.PaddingTopKey, StyleKeys.PaddingBottomKey));
+            all.Add(CSSStyleItems.PaddingBlockStart, new CSSThicknessKeyParser(CSSStyleItems.PaddingBlockStart, StyleKeys.PaddingTopKey));
+            all.Add(CSSStyleItems.PaddingBlockEnd, new CSSThicknessKeyParser(CSSStyleItems.PaddingBlockEnd, StyleKeys.PaddingBottomKey));
+
+            all.Add(CSSStyleItems.Inset, new CSSUnitSidesParser(CSSStyleItems.Inset, true, StyleKeys.PositionYKey, StyleKeys.PositionRightKey, StyleKeys.PositionBottomKey, StyleKeys.PositionXKey));
+            all.Add(CSSStyleItems.InsetBlock, new CSSUnitSidesParser(CSSStyleItems.InsetBlock, true, StyleKeys.PositionYKey, StyleKeys.PositionBottomKey));
+            all.Add(CSSStyleItems.InsetBlockStart, new CSSUnitStyleParser(CSSStyleItems.InsetBlockStart, StyleKeys.PositionYKey));
+            all.Add(CSSStyleItems.InsetBlockEnd, new CSSUnitStyleParser(CSSStyleItems.InsetBlockEnd, StyleKeys.PositionBottomKey));
+            all.Add(CSSStyleItems.InsetInline, new CSSUnitSidesParser(CSSStyleItems.InsetInline, true, StyleKeys.PositionXKey, StyleKeys.PositionRightKey));
+            all.Add(CSSStyleItems.InsetInlineStart, new CSSUnitStyleParser(CSSStyleItems.InsetInlineStart, StyleKeys.PositionXKey));
+            all.Add(CSSStyleItems.InsetInlineEnd, new CSSUnitStyleParser(CSSStyleItems.InsetInlineEnd, StyleKeys.PositionRightKey));
+
+            foreach (var ignored in new[] { CSSStyleItems.Cursor, CSSStyleItems.PointerEvents, CSSStyleItems.WillChange, CSSStyleItems.ScrollBehavior, CSSStyleItems.UserSelect, CSSStyleItems.Transition, CSSStyleItems.Animation })
+                all.Add(ignored, new CSSIgnoredValueParser(ignored));
+
             all.Add(CSSStyleItems.Opacity, new CSSOpacityParser());
 
             all.Add(CSSStyleItems.Columns, new CSSColumnsParser());
@@ -238,9 +257,33 @@ namespace Scryber.Styles.Parsing
 
             all.Add(CSSStyleItems.TextDecoration, new CSSTextDecorationParser());
             all.Add(CSSStyleItems.TextDecorationLine, new CSSTextDecorationParser());
+            all.Add(CSSStyleItems.TextDecorationColor, new CSSTextDecorationColorParser());
+            all.Add(CSSStyleItems.TextDecorationStyle, new CSSTextDecorationStyleParser());
+            all.Add(CSSStyleItems.TextDecorationThickness, new CSSTextDecorationThicknessParser());
             all.Add(CSSStyleItems.LetterSpacing, new CSSLetterSpacingParser());
             all.Add(CSSStyleItems.WordSpacing, new CSSWordSpacingParser());
             all.Add(CSSStyleItems.Hyphenation, new CSSHyphensParser());
+            all.Add(CSSStyleItems.TextTransform, new CSSTextTransformParser());
+            all.Add(CSSStyleItems.TextIndent, new CSSTextIndentParser());
+            all.Add(CSSStyleItems.BoxSizing, new CSSBoxSizingParser());
+            all.Add(CSSStyleItems.WordBreak, new CSSWordBreakParser());
+            all.Add(CSSStyleItems.OverflowWrap, new CSSOverflowWrapParser(CSSStyleItems.OverflowWrap));
+            all.Add(CSSStyleItems.BoxDecorationBreak, new CSSBoxDecorationBreakParser(CSSStyleItems.BoxDecorationBreak));
+            all.Add(CSSStyleItems.BoxDecorationBreakWebkit, new CSSBoxDecorationBreakParser(CSSStyleItems.BoxDecorationBreakWebkit));
+            all.Add(CSSStyleItems.WordWrapAlias, new CSSOverflowWrapParser(CSSStyleItems.WordWrapAlias));
+            all.Add(CSSStyleItems.TextOverflow, new CSSTextOverflowParser());
+            all.Add(CSSStyleItems.BoxShadow, new CSSBoxShadowParser());
+            all.Add(CSSStyleItems.TextShadow, new CSSTextShadowParser());
+            all.Add(CSSStyleItems.Outline, new CSSOutlineParser());
+            all.Add(CSSStyleItems.OutlineColor, new CSSOutlineColorParser());
+            all.Add(CSSStyleItems.OutlineStyle, new CSSOutlineStyleParser());
+            all.Add(CSSStyleItems.OutlineWidth, new CSSOutlineWidthParser());
+            all.Add(CSSStyleItems.OutlineOffset, new CSSOutlineOffsetParser());
+            all.Add(CSSStyleItems.Visibility, new CSSVisibilityParser());
+            all.Add(CSSStyleItems.ObjectFit, new CSSObjectFitParser());
+            all.Add(CSSStyleItems.ObjectPosition, new CSSObjectPositionParser());
+            all.Add(CSSStyleItems.BorderCollapse, new CSSBorderCollapseParser());
+            all.Add(CSSStyleItems.BorderSpacing, new CSSBorderSpacingParser());
             all.Add(CSSStyleItems.HyphenateLimitChars, new CSSHyphenateLimitsParser());
             all.Add(CSSStyleItems.HyphenateLimitLength, new CSSHyphenateMinLengthParser());
             all.Add(CSSStyleItems.HyphenationMinBefore, new CSSHyphensMinBeforeParser());
@@ -292,6 +335,7 @@ namespace Scryber.Styles.Parsing
             all.Add(CSSStyleItems.Fill, new CSSFillParser());
 
             all.Add(CSSStyleItems.Transform, new CSSTransformParser());
+            all.Add(CSSStyleItems.TransformOrigin, new CSSTransformOriginParser());
             all.Add(CSSStyleItems.Content, new CSSContentParser());
 
             all.Add(CSSStyleItems.CounterReset, new CSSCounterResetParser());

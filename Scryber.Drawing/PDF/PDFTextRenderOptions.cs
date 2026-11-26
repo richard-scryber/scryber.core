@@ -302,6 +302,61 @@ namespace Scryber.PDF
 
         #endregion
 
+        #region public TextTransform TextTransform {get;set;}
+
+        /// <summary>
+        /// Gets or sets the case transformation (text-transform) applied to the text as it is laid out
+        /// </summary>
+        public Scryber.Text.TextTransform TextTransform { get; set; } = Scryber.Text.TextTransform.None;
+
+        #endregion
+
+        #region public string OverflowText {get;set;}
+
+        /// <summary>
+        /// Gets or sets the text (e.g. an ellipsis) that replaces the end of a line of text that does not wrap and is clipped by its block (text-overflow).
+        /// </summary>
+        public string OverflowText { get; set; }
+
+        #endregion
+
+        #region public OverflowWrap? OverflowWrap {get;set;}
+
+        /// <summary>
+        /// Gets or sets if a word that is longer than a whole line can be broken (overflow-wrap). When normal (or not set), the word is kept whole and overflows the line.
+        /// </summary>
+        public Scryber.Text.OverflowWrap? OverflowWrap { get; set; }
+
+        #endregion
+
+        #region public BoxShadow[] Shadows {get;set;}
+
+        /// <summary>
+        /// Gets or sets any shadows (text-shadow) to draw behind the text.
+        /// </summary>
+        public BoxShadow[] Shadows { get; set; }
+
+        #endregion
+
+        #region public Color? DecorationColor + DecorationStyle + DecorationThickness
+
+        /// <summary>
+        /// Gets or sets the color of any text decoration lines. If not set, the fill of the text is used.
+        /// </summary>
+        public Color? DecorationColor { get; set; }
+
+        /// <summary>
+        /// Gets or sets the style of any text decoration lines (solid, double, dotted, dashed or wavy)
+        /// </summary>
+        public Scryber.Text.TextDecorationStyle DecorationStyle { get; set; } = Scryber.Text.TextDecorationStyle.Solid;
+
+        /// <summary>
+        /// Gets or sets the thickness of any text decoration lines. If not set, it is based on the font size.
+        /// </summary>
+        public Unit? DecorationThickness { get; set; }
+
+        #endregion
+
         #region public bool DrawTextFromTop {get;set;}
         
         private bool _drawFromTop = true;

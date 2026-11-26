@@ -193,6 +193,7 @@ namespace Scryber.Components
             
             int oldindex = context.CurrentIndex;
             string oldkey = context.CurrentKey;
+            bool oldlast = context.CurrentIsLast;
             
             try
             {
@@ -206,6 +207,7 @@ namespace Scryber.Components
             {
                 context.CurrentIndex = oldindex;
                 context.CurrentKey = oldkey;
+                context.CurrentIsLast = oldlast;
             }
         }
 
@@ -263,7 +265,8 @@ namespace Scryber.Components
                     added += number;
                 }
 
-                enumerator.Reset();
+                //The enumerator restores the data stack and context on disposal.
+                //We don't call Reset here, as not all enumerables support it (e.g. Linq iterators)
             }
 
             // if (CanEnumerate(data))
