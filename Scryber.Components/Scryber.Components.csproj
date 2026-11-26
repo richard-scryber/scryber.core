@@ -6,7 +6,7 @@
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>Scryber.snk</AssemblyOriginatorKeyFile>
     <PackageId>Scryber.Core</PackageId>
-    <PackageVersion>9.11.0</PackageVersion>
+    <PackageVersion>9.12.0-beta.1</PackageVersion>
     <Authors>richard@paperworkday.com</Authors>
     <Copyright>Richard Hewitson 2026</Copyright>
     <License>LICENSE.md</License>
@@ -14,7 +14,20 @@
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
     <Owners>richard@scryber.co.uk</Owners>
     <PackageProjectUrl>https://github.com/richard-scryber/scryber.core</PackageProjectUrl>
-    <PackageReleaseNotes>9.11.0
+    <PackageReleaseNotes>9.12.0-beta.1
+New: table rows split across pages. A row taller than the space left on its page is no longer cut off at the bottom of the page. A row is kept together by default (break-inside: avoid, as before): if it fits on the next page it moves there whole; if it is taller than a page it moves once and then splits, each cell carrying on down the following pages below the repeated header rows, with the next row after its tallest cell. A row set to break-inside: auto (or page-break-inside: auto) splits where it is. A cell that ends before the others carries its borders and background on down the row's later pages. This applies to tables, display: table divs and grids (a grid row splits in place when every item in it is set to auto), rowspan groups (the group moves whole, then splits, with the spanning cell running alongside) and tables inside cells.
+Changed: as rows that were cut off now carry on, a document can have more pages than before. Rows that fit on a page still move to the next page whole, as before.
+New: content that is cut off or not laid out is always reported in the trace log, once, as a warning under the category Layout Lost Content, naming the element - and for a table row its number and table.
+Fixed: a block set to break-inside: avoid that is taller than a page was moved on again at every page, making blank pages. It now moves once, then splits. A table set to break-inside: avoid that is taller than a page moves once, then splits between its rows. A table inside an avoid block moves with the block (a row was lost, with a 'no open region' error).
+Fixed: a block moved to a new page used its own bottom padding as space for content, so it could put a line into the bottom margin of the page.
+New: an image taller than the page it is at the top of is made smaller to fit, keeping its proportions, when it has no height set - with a message in the trace log. An image whose height is set keeps it, and is clipped at the bottom of the page, with a warning. An image is never split across pages.
+New: the html caption element of a table. It is a block above the table, as wide as the table, centred by default, and can hold any content. A table with no set width is made at least as wide as the content of its caption. caption-side is not yet supported.
+New: an inline-block holding a table, alone on its line, is laid out as a block, so its table can split across pages.
+Fixed: break-inside: initial (and page-break-inside: initial) is auto, as in css. It was avoid.
+Fixed (with Scryber.Core.OpenType 9.12.0-beta.1): each run of text was measured short by the left side bearing of its first glyph, so the space before a bound value, a span or a change of font all but disappeared (Period up to30 September). Runs now take their full width, as in a browser: lines are about 0.5 to 2 points wider, so a line can break one word earlier than before. Requires Scryber.Core.OpenType 9.12.0-beta.1.
+New: for layout engine authors, PDFLayoutDocument.ReEnter(block) re-opens the last block of an earlier page for more layout and makes that page current (links, fields and page numbers then belong to it); Return() closes it again. LayoutEngineBase.TryContinueInNextPiece lets an engine take overflow from content inside its own blocks.
+
+9.11.0
 Fixed: a complete html document bound into an iframe (with data-content or src) was not unwrapped when there was whitespace around it, such as a new line after the doctype. It was laid out as a document within the page, and generation failed with 'No Current group on the stack to unregister' (GitHub issue #179).
 Changed: a complete html document bound with data-content into any other element, such as a div, now gives a clear error that names the element and says to use an iframe. In strict conformance it is an exception; in lax it is an error in the trace log and the content is left out. Before, it failed later with 'No Current group on the stack to unregister'.
 Breaking change: an svg image (img src='image.svg') with a percentage width or height on its svg root (e.g. width='100%' viewBox='0 0 24 24') is sized as a browser - a percentage is not a size of its own, so the image fills the width available with the ratio of the viewBox (or uses the other, absolute, dimension with that ratio). It was sized as the percentage of the viewBox. Give the img a width or height to size it.
@@ -197,12 +210,12 @@ Paperwork.Core is its successor and the recommended package for new projects. It
 Scryber.Core still works as it always has, and will continue to be maintained and supported. It is released under the LGPL licence, so you can use it in commercial applications.</Description>
     <PackOnBuild>false</PackOnBuild>
     <RootNamespace>Scryber</RootNamespace>
-    <Version>9.11.0.0</Version>
+    <Version>9.12.0.0</Version>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
     <PackageIcon>PaperworkLogoTransparent.png</PackageIcon>
     <RepositoryUrl>https://github.com/richard-scryber/scryber.core</RepositoryUrl>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>9.11.0.0</FileVersion>
+    <FileVersion>9.12.0.0</FileVersion>
     <RepositoryType>Git</RepositoryType>
     <Configurations>Release;Debug</Configurations>
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage</TargetsForTfmSpecificBuildOutput>
