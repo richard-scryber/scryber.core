@@ -117,7 +117,7 @@ namespace Scryber.UnitLayouts
         /// Parses, binds and lays out the case, writing the PDF to the test output folder.
         /// Exceptions are caught and returned on the result, so callers can assert on them.
         /// </summary>
-        public static CaseResult Run(string name)
+        public static CaseResult Run(string name, Action<Document> inspect = null)
         {
             var info = Get(name);
             var htmlPath = DocStreams.AssertGetTemplatePath(Folder + "/" + info.Group + "/" + name + ".html");
@@ -142,6 +142,7 @@ namespace Scryber.UnitLayouts
                         doc.SaveAsPDF(stream);
 
                     CollectTexts(doc, result);
+                    inspect?.Invoke(doc);
                 }
             }
             catch (Exception ex)

@@ -1022,6 +1022,55 @@
   "bound": true
  },
  {
+  "name": "ImageFit_01_InCell_NoHeight_Shrinks",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "Rule I, decided 26 Nov: Scryber never slices an image as Chrome does - it shrinks one with no set height to fit the page, and clips (and reports) one whose height is set",
+  "bound": false
+ },
+ {
+  "name": "ImageFit_02_InBlock_NoHeight_Shrinks",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "Rule I, decided 26 Nov: Scryber never slices an image as Chrome does - it shrinks one with no set height to fit the page, and clips (and reports) one whose height is set",
+  "bound": false
+ },
+ {
+  "name": "ImageFit_03_AtTopOfPage_NoHeight_ShrinksInPlace",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "Rule I, decided 26 Nov: Scryber never slices an image as Chrome does - it shrinks one with no set height to fit the page, and clips (and reports) one whose height is set",
+  "bound": false
+ },
+ {
+  "name": "ImageFit_04_InSplitCellAfterText_Shrinks",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "Rule I, decided 26 Nov: Scryber never slices an image as Chrome does - it shrinks one with no set height to fit the page, and clips (and reports) one whose height is set",
+  "bound": false
+ },
+ {
+  "name": "ImageFit_05_InBlock_ExplicitHeight_Clipped",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "Rule I, decided 26 Nov: Scryber never slices an image as Chrome does - it shrinks one with no set height to fit the page, and clips (and reports) one whose height is set",
+  "bound": false
+ },
+ {
+  "name": "ImageFit_06_InCell_ExplicitHeight_Clipped",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "Rule I, decided 26 Nov: Scryber never slices an image as Chrome does - it shrinks one with no set height to fit the page, and clips (and reports) one whose height is set",
+  "bound": false
+ },
+ {
+  "name": "ImageFit_07_FitsFreshPage_MovesNotShrunk",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "An image that fits a fresh page moves there at its own size",
+  "bound": false
+ },
+ {
   "name": "RowspanSplit_01_GroupFitsSpaceLeft",
   "group": "RowspanSplit",
   "chrome": true,

@@ -305,6 +305,17 @@ add(G, "GridSplit_20_GridItemsFromEach", intro(10) + grid("{{#each model.items}}
     why="Bound items: Chrome gets the expanded items (print_chrome.sh expands the model)")
 
 # ---------------------------------------------------------------- O. rowspans
+G = "ImageFit"
+TALL = "../../../Images/tall-strip.jpg"   # 300 x 3000 px, taller than a page at any width it is given here
+WHY_FIT = "Rule I, decided 26 Nov: Scryber never slices an image as Chrome does - it shrinks one with no set height to fit the page, and clips (and reports) one whose height is set"
+add(G, "ImageFit_01_InCell_NoHeight_Shrinks", intro(10) + table([row("Left", f'<img src="{TALL}"/>', "Right"), AFTER3]) + AFTER, chrome=False, why=WHY_FIT)
+add(G, "ImageFit_02_InBlock_NoHeight_Shrinks", intro(10) + f'<div><img src="{TALL}"/></div>' + AFTER, chrome=False, why=WHY_FIT)
+add(G, "ImageFit_03_AtTopOfPage_NoHeight_ShrinksInPlace", f'<div><img src="{TALL}"/></div>' + AFTER, chrome=False, why=WHY_FIT)
+add(G, "ImageFit_04_InSplitCellAfterText_Shrinks", intro(10) + table([row(L("Text", 30) + f'<br/><img src="{TALL}"/><br/>' + L("More", 5), "b", "c"), AFTER3], HEAD3) + AFTER, chrome=False, why=WHY_FIT)
+add(G, "ImageFit_05_InBlock_ExplicitHeight_Clipped", intro(10) + f'<div><img src="{IMG}" style="height: 1100pt; width: 200pt;"/></div>' + AFTER, chrome=False, why=WHY_FIT)
+add(G, "ImageFit_06_InCell_ExplicitHeight_Clipped", intro(10) + table([row("Left", f'<img src="{IMG}" style="height: 1100pt; width: 200pt;"/>', "Right"), AFTER3]) + AFTER, chrome=False, why=WHY_FIT)
+add(G, "ImageFit_07_FitsFreshPage_MovesNotShrunk", intro(40) + f'<div><img src="{IMG}" style="width: 400pt;"/></div>' + AFTER, chrome=False, why="An image that fits a fresh page moves there at its own size")
+
 G = "RowspanSplit"
 span = lambda n, text: f'<td rowspan="{n}">{text}</td>'
 add(G, "RowspanSplit_01_GroupFitsSpaceLeft", intro(10) + table([row(span(2, L("Span", 10)), "A1", "A2"), row("B1", "B2"), AFTER3], HEAD3) + AFTER)

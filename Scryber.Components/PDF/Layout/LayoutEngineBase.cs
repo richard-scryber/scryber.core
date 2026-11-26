@@ -3454,7 +3454,10 @@ namespace Scryber.PDF.Layout
         /// <returns>True if the component could be added (i.e. there was enough space) or false.</returns>
         protected virtual bool AddComponentRunToLayoutWithSize(Size required, IComponent component, Style style, ref PDFLayoutLine linetoAddTo, PDFPositionOptions options, bool isInternalCall = false)
         {
-            
+            //An image taller than the whole page it is at the top of is made smaller to fit (or clipped, if its height was set)
+            if (component is IPDFImageComponent)
+                required = this.FitImageToPage(required, component, linetoAddTo, options);
+
             Rect content = new Rect(
                 options.Padding.Left + options.Margins.Left,
                 options.Padding.Top + options.Margins.Top,
@@ -3492,6 +3495,18 @@ namespace Scryber.PDF.Layout
                         region = block.CurrentRegion;
                     
                     linetoAddTo = region.BeginNewLine();
+
+                    //At the top of the next page (or piece) an image may still be too tall - lay it out again to fit
+                    if (component is IPDFImageComponent)
+                    {
+                        Size fitted = this.FitImageToPage(required, component, linetoAddTo, options);
+                        if (fitted != required)
+                            return this.AddComponentRunToLayoutWithSize(fitted, component, style, ref linetoAddTo, options, true);
+
+                        //Moved with the content above it (a table row moved whole), and still no room: move on again
+                        if (linetoAddTo.Region.AvailableHeight < total.Height && linetoAddTo.Region.UsedSize.Height > Unit.Zero)
+                            return this.AddComponentRunToLayoutWithSize(required, component, style, ref linetoAddTo, options, false);
+                    }
                 }
                 else
                 {
@@ -3569,6 +3584,59 @@ namespace Scryber.PDF.Layout
                 ((ILayoutComponent)component).SetRenderSizes(content, border, total, style);
 
             return true;
+        }
+
+        #endregion
+
+        #region protected virtual Size FitImageToPage(Size required, IComponent image, PDFLayoutLine line, PDFPositionOptions options)
+
+        /// <summary>
+        /// An image that is taller than the space at the top of its page (or column, or piece of a table row) cannot be
+        /// helped by moving on. Scryber does not slice it across pages: if its height was not set, it is made smaller to
+        /// fit the height (keeping its proportions), and the trace log says so; if its height was set, it keeps it and is
+        /// clipped at the bottom of the page, with a lost-content warning. Anywhere else the size is returned unchanged.
+        /// </summary>
+        protected virtual Size FitImageToPage(Size required, IComponent image, PDFLayoutLine line, PDFPositionOptions options)
+        {
+            if (null == line || null == line.Region || this.Context.IsMeasuring || required.Height <= Unit.Zero)
+                return required;
+
+            PDFLayoutRegion region = line.Region;
+            Unit extra = options.Padding.Top + options.Padding.Bottom + options.Margins.Top + options.Margins.Bottom;
+            Unit avail = region.AvailableHeight;
+            if (required.Height + extra <= avail)
+                return required;
+
+            //Only at the top of an empty region, at the top of its page or column - anywhere else, moving on can help
+            if (line.Width > Unit.Zero || region.UsedSize.Height > Unit.Zero)
+                return required;
+            foreach (PDFLayoutItem item in region.Contents)
+            {
+                //an empty line left behind when the image's line moved does not count
+                if (item != line && !(item is PDFLayoutLine empty && empty.Height <= Unit.Zero && empty.Width <= Unit.Zero))
+                    return required;
+            }
+            PDFLayoutBlock block = region.GetParentBlock();
+            if (null == block || !IsFirstInItsPageOrColumn(block))
+                return required;
+
+            if (options.Height.HasValue)
+            {
+                LogLostContent(this.Context, image, block, "is taller than the page and its height is set, so it is clipped at the bottom of the page");
+                return required;
+            }
+
+            Unit h = avail - extra;
+            if (h <= Unit.Zero)
+                return required;
+
+            double scale = h.PointsValue / required.Height.PointsValue;
+            Size fitted = new Size(required.Width * scale, h);
+
+            if (this.Context.ShouldLogMessage)
+                this.Context.TraceLog.Add(TraceLevel.Message, LOG_CATEGORY, DescribeComponent(image) + " is taller than the page, so it is made smaller to fit, from " + required + " to " + fitted);
+
+            return fitted;
         }
 
         #endregion
