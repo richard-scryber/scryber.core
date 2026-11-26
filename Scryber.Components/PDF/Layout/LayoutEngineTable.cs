@@ -301,6 +301,11 @@ namespace Scryber.PDF.Layout
 
             this._rowblock = tableblock.BeginNewContainerBlock(row, this, rowStyle, rowpos.DisplayMode);
 
+            //A row is always kept together for now, whatever its break-inside. The table cannot continue a row
+            //on the next page yet, so letting a row split (break-inside: auto) lost the rest of its cells.
+            //Kept together, a row that fits a page moves there whole; splitting comes with the row split work.
+            this._rowblock.OverflowSplit = OverflowSplit.Never;
+
             rowRef.Block = this._rowblock;
 
             //Set the height to the page height and then we can move it after if it's too big for the height, unless it's explicit.
@@ -327,9 +332,12 @@ namespace Scryber.PDF.Layout
             tableblock = this.AllCells.CurrentGrid.TableBlock;
             tableblock.CurrentRegion.CloseCurrentItem();
 
-            //Have we extended beyond the boundaries available
+            //Have we extended beyond the boundaries available - and could moving help?
+            //A row that is already the first row of a grid at the top of its page or column would only be
+            //moved again, page after page, so it stays where it is (and is reported as cut off below).
             if (rowHeight > this.AllCells.CurrentGrid.AvailableSpace.Height - _rowOffset 
-                && this.AllCells.CurrentGrid.Position.OverflowAction != OverflowAction.Clip)
+                && this.AllCells.CurrentGrid.Position.OverflowAction != OverflowAction.Clip
+                && !(index == this.AllCells.CurrentGrid.StartRowIndex && IsFirstInItsPageOrColumn(this.AllCells.CurrentGrid.TableBlock)))
             {
                 if (repeating)
                     throw new ArgumentOutOfRangeException("repeating", "Cannot fit all repeating rows within the available height");
@@ -354,7 +362,7 @@ namespace Scryber.PDF.Layout
                     {
                         this.AllCells.SetRowCount(index, true);
                         (origRow.Parent as PDFLayoutBlock).CurrentRegion.RemoveItem(origRow);
-                        this.Context.TraceLog.Add(TraceLevel.Warning, LOG_CATEGORY, "Table '" + this.Table.UniqueID + "' has filled the available space, and cannot overflow onto a new region. Layout has stopped at row index " + index);
+                        LogLostContentMessage(this.Context, origtable, DescribeComponent(this.CounterComponent) + " should not break across pages, but is taller than a whole page and cannot be split yet, so it stops at the bottom of the page: row " + (index + 1) + " onwards is not laid out.");
                         this.ContinueLayout = false;
                     }
                 }
@@ -405,6 +413,14 @@ namespace Scryber.PDF.Layout
                 _rowOffset += rowHeight;
             }
 
+            //Rows are not split across pages yet, so a row that still runs past the bottom of the space
+            //(after any move to a new page) is cut off there. Say so, rather than lose it silently.
+            if (this.ContinueLayout && !repeating
+                && _rowOffset > this.AllCells.CurrentGrid.AvailableSpace.Height
+                && this.AllCells.CurrentGrid.Position.OverflowAction != OverflowAction.Clip)
+            {
+                LogLostContentMessage(this.Context, rowRef.Block, "Row " + (index + 1) + " of " + DescribeComponent(this.CounterComponent) + " is taller than the space left for it on the page, even after moving to a new page, so it is cut off at the bottom of the page and the rest of it is not shown.");
+            }
 
             this._rowblock = null;
 

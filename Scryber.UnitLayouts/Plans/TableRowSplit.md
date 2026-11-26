@@ -2,7 +2,7 @@
 
 - **Branch:** `feature/table-row-split`, from master at 9.11.0 (01f67102)
 - **Owner:** Scryber Core Engine session
-- **Status:** Phase 0 done 26 Nov 2026. `break-inside: initial` is fixed (f4aecf13). The design choice for Phase 3 (re-enterable pages) needs a go-ahead.
+- **Status:** Phase 1 done 26 Nov 2026. Richard chose option A (re-enterable pages) for Phase 3. `break-inside: initial` is fixed (f4aecf13).
 - **Tests:**
   - `Scryber.UnitLayouts/TableSplit_Tests.cs`
   - `Scryber.UnitLayouts/AvoidBreak_Tests.cs`
@@ -180,20 +180,43 @@ CSSTableSplit_10 produced 94 pages, and CSSTableSplit_13 produced 65.
 - [x] Confirm C1/C2 for CSS tables and grid (26 Nov: yes, as Scryber does today).
 - [x] Find why the rows above move with a row: not a bug, the first row doesn't fit (bug 8).
 
-### Phase 1: never silent (small)
+### Phase 1: never silent (done 26 Nov)
 
-- [ ] Add a warning wherever row content is clipped: the row base `Clip`, an explicit row height, or a cell with `overflow: hidden`.
-- [ ] Add a warning when a block is truncated because it is taller than its region.
-- [ ] Add a warning when an image is clipped at a page edge (rule I, until slicing is built).
-- [ ] Stop `display: table-cell` running away (bug 4): bound the pages, even before splitting works.
-- [ ] Write tests N1 to N4.
+- [x] Every warning that content is clipped or not laid out is written once per block, under its own trace log category, **"Layout Lost Content"** (`LayoutEngineBase.LostContentLogCategory`), naming the element and, for a row, its number and table. They are written:
+  - where a clipped block lets content carry on past its edge (`LogContentClipped`, and the text engine's own clipped check);
+  - where `MoveToNextRegion` gives up (a fixed height, a positioned region, a block that can't move);
+  - where text layout stops;
+  - where a table row is still taller than the space after moving;
+  - where an avoid table stops.
+- [x] **Move once, then split** (rule B2 for blocks, done early): a block that should not break, but is already the first thing on its page or column, splits there instead of moving again. This fixes the runaways of Avoid_02, 03, 04, 07 and 08, which now match Chrome.
+- [x] **Tables:** a table-engine row already at the top of its page is clipped in place (warned) instead of moving again, in both the base engine and `DoLayoutTableRow`. This fixes the CSS-table runaways (bug 4).
+- [x] Rows are kept together (`OverflowSplit.Never`) whatever their `break-inside`, until Phase 3. `auto` rows used to lose the rest of their cells (bug 9); now a row that fits a page moves there whole.
+- [x] Tests: `TableSplit_Tests` N1 to N4, plus N5 (every case: anything Chrome shows that Scryber doesn't is reported) and N6 (every case: no runaway pages); `AvoidBreak_Tests` 01 to 08. The shared case runner is `TableSplitCases.cs`.
+
+On 9.11.0 against Chrome, before and after Phase 1:
+
+| Result | 9.11.0 | Phase 1 |
+|---|---|---|
+| Nothing lost | 37 | 49 |
+| Content lost, with a warning | 3 | 98 |
+| Content lost, without a warning | 90 | 0 |
+| Runaway pages | 16 | 0 |
+| Throws | 2 | 1 (TableSplit_77, Phase 3) |
+
+Seen along the way, for later phases:
+- Avoid_02 puts one line more than Chrome on the page it moves to (57 against 56), ending about 6pt into the bottom margin. The moved block's `ResetAvailableHeight` doesn't allow for its own bottom padding and border (Phase 2).
+- Avoid_05 (an avoid table taller than a page) stops at the page bottom, with a warning (Phase 2: move once, then split rows).
+- Scryber ignores `height` on a `<tr>` ("unsupported ... style items ... on a table row"). Chrome treats it as a minimum. The explicit-height cases put the height on the cell instead.
+- `display: table-header-group` and `table-footer-group` aren't supported ("display could not be set"), so CSSTableSplit_10 and 11 have no repeating group. That's a feature gap, separate from this work.
+- CSSTableSplit_14: the cells beside a nested table that overflows are drawn on the last page, on top of "After the table" (Phase 3).
 
 ### Phase 2: avoid falls back to a split (about 1 day)
 
-- [ ] `LayoutEngineBase.MoveToNextRegion`, where `OverflowSplit.Never` moves the block (about line 2915): move once, and if the block is already at the top of a fresh region, split it.
+- [x] `LayoutEngineBase.MoveToNextRegion`, where `OverflowSplit.Never` moves the block: move once, and if the block is already at the top of a fresh region, split it (done in Phase 1).
+- [ ] Avoid_02: a moved block's available height should allow for its bottom padding and border.
 - [ ] Table: `CanSplitTable` / `MoveFullTableToNextRegion` get the same move-once rule.
 - [ ] Repeat the Tidewell repros c2c, c2e and c2f, and compare them with Chrome.
-- [ ] Write tests Avoid_01 to Avoid_08.
+- [x] Write tests Avoid_01 to Avoid_08 (Avoid_05 is ignored until the table part is done).
 
 ### Phase 3: splitting rows (6 to 9 days, with option A)
 

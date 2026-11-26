@@ -36,6 +36,11 @@ namespace Scryber.PDF.Layout
 
         internal const string LOG_CATEGORY = "Layout Engine";
 
+        /// <summary>
+        /// The trace log category of every warning that content is clipped or not laid out, so it can be found and filtered on.
+        /// </summary>
+        public const string LostContentLogCategory = "Layout Lost Content";
+
         #region ivars
 
         /// <summary>
@@ -1406,7 +1411,11 @@ namespace Scryber.PDF.Layout
                 if (h > reg.AvailableHeight)
                 {
                     //to high to fit the available space (if we are not clipped.
-                    if (!this.IsLastInClippedBlock(reg))
+                    if (this.IsLastInClippedBlock(reg))
+                    {
+                        this.LogContentClipped(reg);
+                    }
+                    else
                     {
                         var origBlock = block;
                         var origReg = reg;
@@ -2006,6 +2015,7 @@ namespace Scryber.PDF.Layout
                 if (this.IsLastInClippedBlock(region))
                 {
                     //We are ok, as we are clipped. Just continue
+                    this.LogContentClipped(region);
                 }
                 else if (this.MoveToNextRegion(pos.Height.Value, ref region, ref block, out newPage))
                 {
@@ -2162,6 +2172,7 @@ namespace Scryber.PDF.Layout
                 if (position.OverflowAction == OverflowAction.Clip || this.IsLastInClippedBlock(containerRegion) || this.Context.IsMeasuring)
                 {
                     //We are ok to continue in a clipped block, or when only measuring (as the layout is discarded).
+                    this.LogContentClipped(containerRegion);
                 }
                 else if (this.MoveToNextRegion(required, ref containerRegion, ref containerBlock, out newPageOrRegion))
                 {
@@ -2423,6 +2434,7 @@ namespace Scryber.PDF.Layout
                         if (this.IsLastInClippedBlock(region))
                         {
                             //We are ok, as we are clipped. Just continue
+                            this.LogContentClipped(region);
                         }
                         else if (!this.MoveToNextRegion(height, ref region, ref block, out newPage))
                         {
@@ -2779,6 +2791,15 @@ namespace Scryber.PDF.Layout
 
         protected bool IsLastInClippedBlock(PDFLayoutRegion container)
         {
+            return null != this.GetClippingBlock(container);
+        }
+
+        /// <summary>
+        /// Returns the block whose clipping stops the content of the container from overflowing,
+        /// or null if the content can overflow to another region or page.
+        /// </summary>
+        protected PDFLayoutBlock GetClippingBlock(PDFLayoutRegion container)
+        {
             var parent = container.Parent as PDFLayoutBlock;
 
             while (null != parent)
@@ -2790,12 +2811,12 @@ namespace Scryber.PDF.Layout
                     {
                         //we are on the last column
                         if ( parent.Position.OverflowAction == OverflowAction.Clip)
-                            return true;
+                            return parent;
                     }
                     else
                     {
                         //we have more columns to overflow to
-                        return false;
+                        return null;
                     }
                     
                     
@@ -2803,13 +2824,96 @@ namespace Scryber.PDF.Layout
                 else if (parent.Position.OverflowAction == OverflowAction.Clip)
                 {
                     //we have 1 column and are set to clip
-                    return true;
+                    return parent;
                 }
                 
 
                 parent = parent.GetParentBlock();
             }
-            return false;
+            return null;
+        }
+
+        /// <summary>
+        /// Writes a warning (once per clipping block) that content of this component does not fit in the
+        /// region and is clipped, so it will not all be visible in the output.
+        /// </summary>
+        protected void LogContentClipped(PDFLayoutRegion region)
+        {
+            var clip = this.GetClippingBlock(region);
+            if (null != clip)
+                this.LogLostContent(clip, "is clipped by " + DescribeComponent(clip.Owner) + ", because it does not fit in the available height and its overflow is clipped, so not all of it will be visible");
+        }
+
+        /// <summary>
+        /// Writes a warning that content is clipped or could not be laid out, once for the block it is reported against.
+        /// Nothing is written while measuring, as that layout is discarded.
+        /// </summary>
+        protected void LogLostContent(PDFLayoutBlock against, string reason)
+        {
+            LogLostContent(this.Context, this.Component, against, reason);
+        }
+
+        /// <summary>
+        /// Writes a warning that content of the component is clipped or could not be laid out, once for the block it is
+        /// reported against. Nothing is written while measuring, as that layout is discarded.
+        /// </summary>
+        internal static void LogLostContent(PDFLayoutContext context, IComponent component, PDFLayoutBlock against, string reason)
+        {
+            LogLostContentMessage(context, against, "The content of " + DescribeComponent(component) + " " + reason + ".");
+        }
+
+        /// <summary>
+        /// Writes the full warning message, once for the block it is reported against, and not while measuring.
+        /// </summary>
+        internal static void LogLostContentMessage(PDFLayoutContext context, PDFLayoutBlock against, string message)
+        {
+            if (context.IsMeasuring || null == against || against.HasReportedLostContent)
+                return;
+
+            against.HasReportedLostContent = true;
+            context.TraceLog.Add(TraceLevel.Warning, LostContentLogCategory, message);
+        }
+
+        /// <summary>
+        /// A short, readable name for a component in a log message: its type and its id (or unique id).
+        /// </summary>
+        internal static string DescribeComponent(IComponent component)
+        {
+            if (null == component)
+                return "(unknown)";
+            string id = component.ID;
+            if (string.IsNullOrEmpty(id) && component is Component comp)
+                id = comp.UniqueID;
+            if (string.IsNullOrEmpty(id))
+                return component.GetType().Name + " (generated, inside " + (null == component.Parent ? "the document" : DescribeComponent(component.Parent)) + ")";
+            return component.GetType().Name + " '" + id + "'";
+        }
+
+        /// <summary>
+        /// Returns true if the block is the first item in its region, and each of its parents is the first in theirs,
+        /// all the way up to the page (or to a column of a multi-column block). Moving a block like this to the next
+        /// page or column would not give it any more room, it would just move it again on the next overflow.
+        /// Table and row blocks (laid out by a table engine) are not split this way: the table moves and splits its own rows.
+        /// </summary>
+        protected static bool IsFirstInItsPageOrColumn(PDFLayoutBlock block)
+        {
+            PDFLayoutItem item = block;
+            var parent = block.Parent as PDFLayoutBlock;
+
+            while (null != parent)
+            {
+                var region = parent.CurrentRegion;
+                if (null == region || region.Contents.Count == 0 || region.Contents[0] != item)
+                    return false;
+
+                if (parent.Columns.Length > 1)
+                    return true; //first in a column
+
+                item = parent;
+                parent = parent.Parent as PDFLayoutBlock;
+            }
+
+            return true;
         }
         
         #endregion
@@ -2867,6 +2971,7 @@ namespace Scryber.PDF.Layout
                     if (this.Context.ShouldLogDebug)
                         this.Context.TraceLog.Add(TraceLevel.Debug, logCategory, "Current region does not support overflow - probably becuase it is relatively or absolutely positioned");
 
+                    this.LogLostContent(block, "does not fit in its positioned region, which cannot overflow onto another page, so the rest of it is not laid out");
                     newPage = false;
                     return false;
                 }
@@ -2901,6 +3006,8 @@ namespace Scryber.PDF.Layout
                         if (this.Context.ShouldLogDebug)
                             this.Context.TraceLog.End(TraceLevel.Debug, logCategory, "Current block " + current + " has a fixed height. Cannot overflow");
 
+                        this.LogLostContent(current, "does not fit in the fixed height of " + DescribeComponent(current.Owner) + ", so the rest of it is not laid out");
+
                         this.ContinueLayout = false;
                         newPage = false;
 
@@ -2909,6 +3016,33 @@ namespace Scryber.PDF.Layout
                     }
                     else if (current.OverflowSplit == OverflowSplit.Any) //this component can be split so we are good to push it on the stack and continue on
                     {
+                        reverseBlocks.Push(current);
+                        current = current.Parent as PDFLayoutBlock;
+                    }
+                    else if (current.OverflowSplit == OverflowSplit.Never && current.Engine is LayoutEngineTable && IsFirstInItsPageOrColumn(current))
+                    {
+                        //A table row (or table) that should not split, and is already at the top of its page or column.
+                        //Moving it again would just repeat on every page, and the table cannot split a row yet.
+                        //So clip it from here, as a table row is by default: the content carries on in the same
+                        //place and is cut off at the bottom of the page, the rows after it are still laid out,
+                        //and we say so.
+                        this.LogLostContent(current, "is in " + DescribeComponent(current.Owner) + ", which is taller than a whole page and cannot be split yet, so it is cut off at the bottom of the page and the rest of it is not shown");
+
+                        if (this.Context.ShouldLogDebug)
+                            this.Context.TraceLog.End(TraceLevel.Debug, logCategory, "Block " + current + " cannot be split, and is already at the top of the page. Clipping it in place");
+
+                        current.Position.OverflowAction = OverflowAction.Clip;
+                        newPage = false;
+                        return true;
+                    }
+                    else if (current.OverflowSplit == OverflowSplit.Never && IsFirstInItsPageOrColumn(current))
+                    {
+                        //It should not split, but it is already at the top of its page (or column), so moving it again
+                        //would not give it any more room - and it would just be moved again on the next overflow.
+                        //So split it here, as browsers do with a break-inside: avoid that is taller than the page.
+                        if (this.Context.ShouldLogMessage)
+                            this.Context.TraceLog.Add(TraceLevel.Message, logCategory, DescribeComponent(current.Owner) + " should not break across pages, but it is taller than the space at the top of its page or column, so it is split");
+
                         reverseBlocks.Push(current);
                         current = current.Parent as PDFLayoutBlock;
                     }
@@ -2946,6 +3080,7 @@ namespace Scryber.PDF.Layout
                     if(tomove.Parent is PDFLayoutPage)
                     {
                         //We are at the top, and these cannot be moved.
+                        this.LogLostContent(tomove, "cannot be moved onto a new page, so the rest of it is not laid out");
                         newPage = false;
                         return false;
                     }

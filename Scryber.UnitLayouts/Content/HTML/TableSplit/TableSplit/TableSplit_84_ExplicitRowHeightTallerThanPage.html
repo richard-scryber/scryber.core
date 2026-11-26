@@ -4,7 +4,7 @@
 <title>TableSplit_84_ExplicitRowHeightTallerThanPage</title>
 <style>
 @page { size: A4; margin: 20pt; }
-body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
 table { width: 100%; border-collapse: collapse; border-spacing: 0; }
 td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
 thead td { background-color: #ddd; }
@@ -22,6 +22,6 @@ tfoot td { background-color: #eee; }
 </style>
 </head>
 <body>
-<table><tbody><tr style="height: 1000pt;"><td>Fixed</td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+<table><tbody><tr><td style="height: 1000pt;">Fixed</td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
 </body>
 </html>

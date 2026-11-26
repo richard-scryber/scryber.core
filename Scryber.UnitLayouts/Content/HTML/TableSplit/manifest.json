@@ -633,7 +633,7 @@
   "name": "TableSplit_N1_ClippedRow_WarnsInTraceLog",
   "group": "TableSplit",
   "chrome": false,
-  "why": "Trace log only",
+  "why": "Trace log only. The height is on the cell: Scryber ignores height on a <tr>",
   "bound": false
  },
  {

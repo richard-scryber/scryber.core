@@ -13,7 +13,9 @@ positions can be compared:
   spacing comes from padding;
 - an explicit line-height, so both engines use the same line pitch;
 - Chrome is given chrome-defaults.css, which sets what Scryber does by default:
-  border-box sizing and break-inside: avoid on table rows, CSS-table rows and grid items.
+  border-box sizing, no body margin (in Scryber the body's margins are the page margins,
+  so the cases leave body margins alone), and break-inside: avoid on table rows, CSS-table
+  rows and grid items.
 
 Run from anywhere: python3 make_cases.py
 """
@@ -27,7 +29,7 @@ SVGIMG = "../../../Images/Chart.svg"
 LINES_PER_PAGE = 57  # A4, 20pt margins, 14pt line pitch: 802 / 14
 
 BASE_CSS = """@page { size: A4; margin: 20pt; }
-body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
 table { width: 100%; border-collapse: collapse; border-spacing: 0; }
 td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
 thead td { background-color: #ddd; }
@@ -195,7 +197,7 @@ add(G, "TableSplit_79_NestedTableInRowspanCell", intro(20) + table([row(f'<td ro
 # ---------------------------------------------------------------- H. table structure
 add(G, "TableSplit_80_ColspanTallRow", intro(30) + table([ABOVE3, row(f'<td colspan="2">{L("Spanning", 90)}</td>', "c"), AFTER3], HEAD3) + AFTER)
 add(G, "TableSplit_83_BorderSeparateWithSpacing_Sliced", intro(30) + table(three(5, 90, 8), HEAD3, attrs='style="border-collapse: separate; border-spacing: 4pt;"') + AFTER)
-add(G, "TableSplit_84_ExplicitRowHeightTallerThanPage", table([row("Fixed", "b", "c", attrs='style="height: 1000pt;"'), AFTER3]) + AFTER,
+add(G, "TableSplit_84_ExplicitRowHeightTallerThanPage", table([row('<td style="height: 1000pt;">Fixed</td>', "b", "c"), AFTER3]) + AFTER,
     chrome=False, why="An explicit row height: Scryber clips with a warning (rule N); in Chrome a row height is a minimum")
 add(G, "TableSplit_85_CellOverflowHidden", intro(30) + table([row(f'<td style="overflow: hidden; height: 200pt;">{L("Hidden", 40)}</td>', "b", "c"), AFTER3], HEAD3) + AFTER,
     chrome=False, why="Overflow hidden on a cell: Scryber clips with a warning (rule N)")
@@ -221,10 +223,10 @@ add(G, "TableSplit_98_NamedPageChangeMidRow", intro(10) + '<div style="page: wid
 add(G, "TableSplit_99_LandscapePageSplit", intro(10) + table(three(5, 90, 8), HEAD3) + AFTER, css="@page { size: A4 landscape; }")
 
 # ---------------------------------------------------------------- K. never silent
-add(G, "TableSplit_N1_ClippedRow_WarnsInTraceLog", table([row("Fixed", "b", "c", attrs='style="height: 1000pt;"')]), chrome=False, why="Trace log only")
+add(G, "TableSplit_N1_ClippedRow_WarnsInTraceLog", table([row('<td style="height: 1000pt;">Fixed</td>', "b", "c"), AFTER3]), chrome=False, why="Trace log only. The height is on the cell: Scryber ignores height on a <tr>")
 add(G, "TableSplit_N2_ClippedCell_Warns", table([row(f'<td style="overflow: hidden; height: 100pt;">{L("Hidden", 40)}</td>', "b", "c")]), chrome=False, why="Trace log only")
 add(G, "TableSplit_N3_TruncatedBlock_Warns", '<div style="height: 200pt; overflow: hidden;">' + L("Cut", 40) + "</div>", chrome=False, why="Trace log only")
-add(G, "TableSplit_N4_NoWarningWhenNothingClipped", intro(10) + table(three(5, 90, 8), HEAD3), chrome=False, why="Trace log only")
+add(G, "TableSplit_N4_NoWarningWhenNothingClipped", intro(10) + table(three(5, 20, 8), HEAD3) + blk("Fits", 5, ' style="break-inside: avoid;"'), chrome=False, why="Trace log only")
 
 # ---------------------------------------------------------------- J. avoid blocks
 G = "Avoid"
@@ -325,13 +327,18 @@ add(G, "RowspanSplit_20_RowAboveGroupStays", intro(30) + table([row("Row X", "x"
 
 
 # ---------------------------------------------------------------- models for the bound cases
+def words(prefix, n):
+    """Plain text that wraps to many lines: bound values are text, so they can't carry <br/>."""
+    return " ".join(f"{prefix} {i}" for i in range(1, n + 1))
+
+
 MODELS = {
     "TableSplit_25_AutoRow_BoundExpression": {"split": "auto"},
     "TableSplit_38_DataUrlImagesInRows": {"rows": [{"name": f"Row {i}", "h": 60 if i != 4 else 700, "note": f"Note {i}"} for i in range(1, 9)]},
-    "TableSplit_87_EachBoundRows_OneTall": {"rows": [{"name": f"Row {i}", "text": (L("Bound", 90) if i == 5 else f"Text {i}")} for i in range(1, 12)]},
-    "Avoid_08_AvoidBoundRepeat_NoRunaway": {"blocks": [{"text": L(f"Block {i} line", 90 if i == 2 else 10)} for i in range(1, 5)]},
-    "GridSplit_20_GridItemsFromEach": {"items": [{"text": (L("Bound", 90) if i == 4 else f"Item {i}")} for i in range(1, 10)]},
-    "RowspanSplit_19_GroupFromEach": {"groups": [{"span": L(f"Span {i}", 90 if i == 2 else 3), "a": f"A{i}", "b": f"B{i}"} for i in range(1, 4)]},
+    "TableSplit_87_EachBoundRows_OneTall": {"rows": [{"name": f"Row {i}", "text": (words("Bound", 600) if i == 5 else f"Text {i}")} for i in range(1, 12)]},
+    "Avoid_08_AvoidBoundRepeat_NoRunaway": {"blocks": [{"text": words(f"B{i}", 900 if i == 2 else 60)} for i in range(1, 5)]},
+    "GridSplit_20_GridItemsFromEach": {"items": [{"text": (words("Bound", 600) if i == 4 else f"Item {i}")} for i in range(1, 10)]},
+    "RowspanSplit_19_GroupFromEach": {"groups": [{"span": words(f"S{i}", 600 if i == 2 else 10), "a": f"A{i}", "b": f"B{i}"} for i in range(1, 4)]},
 }
 
 

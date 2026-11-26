@@ -243,6 +243,12 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
+        /// <summary>
+        /// Set once a warning has been written that content in (or of) this block is clipped or lost,
+        /// so each block is reported once, not once per line.
+        /// </summary>
+        internal bool HasReportedLostContent { get; set; }
+
 
         /// <summary>
         /// Gets or sets the position of this block on the page
