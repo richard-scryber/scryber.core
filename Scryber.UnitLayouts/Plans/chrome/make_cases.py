@@ -237,6 +237,8 @@ add(G, "Avoid_04_NestedAvoidBlocks", intro(30) + '<div class="box avoid">' + L("
 add(G, "Avoid_05_AvoidTableTallerThanPage", intro(40) + table([row(f"Row {i}", "b", "c") for i in range(1, 80)], HEAD3, attrs='class="avoid"') + AFTER)
 add(G, "Avoid_06_AvoidInMultiColumn", '<div style="column-count: 2; column-gap: 20pt;">' + intro(30) + blk("Keep", 40, ' style="break-inside: avoid;"') + "</div>" + AFTER)
 add(G, "Avoid_07_AvoidAfterPageBreakBefore", intro(10) + '<div style="page-break-before: always;">' + blk("Keep", 90, ' style="break-inside: avoid;"') + "</div>" + AFTER)
+add(G, "Avoid_09_TableInAvoidBlockTallerThanPage", intro(20) + '<div class="box avoid"><div>Heading</div>' + table([row(f"Row {i}", "b", "c") for i in range(1, 80)], HEAD3) + "</div>" + AFTER)
+add(G, "Avoid_10_TableInAvoidBlockFits_MovesWhole", intro(40) + '<div class="box avoid"><div>Heading</div>' + table([row(f"Row {i}", "b", "c") for i in range(1, 21)], HEAD3) + "</div>" + AFTER)
 add(G, "Avoid_08_AvoidBoundRepeat_NoRunaway", intro(10) + "{{#each model.blocks}}" + '<div class="box avoid">{{this.text}}</div>' + "{{/each}}" + AFTER,
     why="Bound blocks: Chrome gets the expanded blocks (print_chrome.sh expands the model)")
 

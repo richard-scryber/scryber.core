@@ -1541,7 +1541,9 @@ namespace Scryber.PDF.Layout
             this._avail.Height = height;
             if (includeChildren && null != this.Columns)
             {
+                //The columns sit inside the margins and the padding, as InitRegions sets them up
                 height -= this.Position.Margins.Top + this.Position.Margins.Bottom;
+                height -= this.Position.Padding.Top + this.Position.Padding.Bottom;
 
                 foreach (PDFLayoutRegion region in this.Columns)
                 {

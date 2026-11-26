@@ -195,17 +195,19 @@ CSSTableSplit_10 produced 94 pages, and CSSTableSplit_13 produced 65.
 
 On 9.11.0 against Chrome, before and after Phase 1:
 
-| Result | 9.11.0 | Phase 1 |
-|---|---|---|
-| Nothing lost | 37 | 49 |
-| Content lost, with a warning | 3 | 98 |
-| Content lost, without a warning | 90 | 0 |
-| Runaway pages | 16 | 0 |
-| Throws | 2 | 1 (TableSplit_77, Phase 3) |
+| Result | 9.11.0 | Phase 1 | Phase 2 |
+|---|---|---|---|
+| Nothing lost | 37 | 49 | 52 (of 150: Avoid_05, plus the new Avoid_09 and 10) |
+| Content lost, with a warning | 3 | 98 | 97 |
+| Content lost, without a warning | 90 | 0 | 0 |
+| Runaway pages | 16 | 0 | 0 |
+| Throws | 2 | 1 (TableSplit_77, Phase 3) | 1 (TableSplit_77) |
 
 Seen along the way, for later phases:
-- Avoid_02 puts one line more than Chrome on the page it moves to (57 against 56), ending about 6pt into the bottom margin. The moved block's `ResetAvailableHeight` doesn't allow for its own bottom padding and border (Phase 2).
-- Avoid_05 (an avoid table taller than a page) stops at the page bottom, with a warning (Phase 2: move once, then split rows).
+- ~~Avoid_02 puts one line more than Chrome on the page it moves to~~ Fixed in Phase 2: `PDFLayoutBlock.ResetAvailableHeight` now takes the padding off its columns, as `InitRegions` does.
+- ~~Avoid_05 stops at the page bottom~~ Fixed in Phase 2.
+- With `border-collapse: collapse`, Chrome counts the shared border in each row's height (1pt here) and Scryber doesn't, so Scryber fits a row or two more per page in long tables (Avoid_05: 39 against 37). A border-model parity bug, separate from splitting; fixing it moves page breaks in existing tables. Avoid_05 and Avoid_09 check pages, not rows, because of it.
+- The Tidewell repros set no font size. Scryber's default text is 16pt where Chrome's is 16px (12pt), so they use more pages than Chrome, for that reason only. Separate from this work.
 - Scryber ignores `height` on a `<tr>` ("unsupported ... style items ... on a table row"). Chrome treats it as a minimum. The explicit-height cases put the height on the cell instead.
 - `display: table-header-group` and `table-footer-group` aren't supported ("display could not be set"), so CSSTableSplit_10 and 11 have no repeating group. That's a feature gap, separate from this work.
 - CSSTableSplit_14: the cells beside a nested table that overflows are drawn on the last page, on top of "After the table" (Phase 3).
@@ -213,10 +215,11 @@ Seen along the way, for later phases:
 ### Phase 2: avoid falls back to a split (about 1 day)
 
 - [x] `LayoutEngineBase.MoveToNextRegion`, where `OverflowSplit.Never` moves the block: move once, and if the block is already at the top of a fresh region, split it (done in Phase 1).
-- [ ] Avoid_02: a moved block's available height should allow for its bottom padding and border.
-- [ ] Table: `CanSplitTable` / `MoveFullTableToNextRegion` get the same move-once rule.
-- [ ] Repeat the Tidewell repros c2c, c2e and c2f, and compare them with Chrome.
-- [x] Write tests Avoid_01 to Avoid_08 (Avoid_05 is ignored until the table part is done).
+- [x] Avoid_02: a moved block's available height should allow for its bottom padding and border (`PDFLayoutBlock.ResetAvailableHeight`).
+- [x] Table: `CanSplitTable` / `MoveFullTableToNextRegion` get the same move-once rule. An avoid table moves once; if it has moved already, or starts at the top of a page, it splits between rows from then on (`_splitDespiteAvoid`, which also marks each continuation table block splittable).
+- [x] A table inside an avoid block (Tidewell c2e) moves with its block instead of splitting into a block that has moved away (`HasAvoidAncestorThatWouldMove`). Before, it wrote its header into a closed block ("no open region") and lost a row.
+- [x] Repeat the Tidewell repros c2c, c2e and c2f, and compare them with Chrome: each moves once and splits, nothing lost, no errors.
+- [x] Write tests Avoid_01 to Avoid_10 (09 and 10 are a table in an avoid block, taller than a page and fitting).
 
 ### Phase 3: splitting rows (6 to 9 days, with option A)
 

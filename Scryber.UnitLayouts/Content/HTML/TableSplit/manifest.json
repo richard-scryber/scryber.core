@@ -707,6 +707,20 @@
   "bound": false
  },
  {
+  "name": "Avoid_09_TableInAvoidBlockTallerThanPage",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_10_TableInAvoidBlockFits_MovesWhole",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
   "name": "Avoid_08_AvoidBoundRepeat_NoRunaway",
   "group": "Avoid",
   "chrome": true,

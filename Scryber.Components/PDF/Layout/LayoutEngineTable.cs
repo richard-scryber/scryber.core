@@ -347,24 +347,35 @@ namespace Scryber.PDF.Layout
                 PDFLayoutBlock origtable = tableblock;
                 PDFLayoutBlock origRow = this._rowblock;
 
-                //If we are the first row, or as a table we should never be split
-                if (!this.CanSplitTable())
+                //A table that should not be split (break-inside: avoid), or that is inside a block that should not be,
+                //moves once, whole, to the next page or column - with that block. If it has already moved, or it already
+                //starts at the top of one, moving cannot help - it is taller than the space - so it splits between rows
+                //like any other table (as Chrome does).
+                bool movedWhole = false;
+                if (!this.CanSplitTable() || (!this._splitDespiteAvoid && HasAvoidAncestorThatWouldMove(origtable)))
                 {
-                    if (this.MoveFullTableToNextRegion())
+                    if (!IsFirstInItsPageOrColumn(origtable) && this.MoveFullTableToNextRegion())
                     {
+                        movedWhole = true;
                         _rowOffset += rowHeight;
                         Rect avail = this.AllCells.CurrentGrid.TableBlock.AvailableBounds;
                         //avail.Height = avail.Height - _rowOffset;
                         this.AllCells.CurrentGrid.AvailableSpace = avail;
-
                     }
                     else
                     {
-                        this.AllCells.SetRowCount(index, true);
-                        (origRow.Parent as PDFLayoutBlock).CurrentRegion.RemoveItem(origRow);
-                        LogLostContentMessage(this.Context, origtable, DescribeComponent(this.CounterComponent) + " should not break across pages, but is taller than a whole page and cannot be split yet, so it stops at the bottom of the page: row " + (index + 1) + " onwards is not laid out.");
-                        this.ContinueLayout = false;
+                        //From here on the table splits, here and on every page after, so its blocks must say so.
+                        this._splitDespiteAvoid = true;
+                        origtable.OverflowSplit = OverflowSplit.Any;
+
+                        if (this.Context.ShouldLogMessage)
+                            this.Context.TraceLog.Add(TraceLevel.Message, TableEngineLogCategory, DescribeComponent(this.CounterComponent) + " (or the block it is in) should not break across pages, but is taller than the space on a page, so it is split between rows from row " + (index + 1));
                     }
+                }
+
+                if (movedWhole)
+                {
+                    //Done above
                 }
                 else if (this.StartNewTableInAnotherRegion(origRow, index))
                 {
@@ -403,7 +414,7 @@ namespace Scryber.PDF.Layout
                 {
                     this.AllCells.SetRowCount(index, true);
                     (origRow.Parent as PDFLayoutBlock).CurrentRegion.RemoveItem(origRow);
-                    this.Context.TraceLog.Add(TraceLevel.Warning, LOG_CATEGORY, "Table '" + this.Table.UniqueID + "' has filled the available space, and cannot overflow onto a new region. Layout has stopped at row index " + index);
+                    LogLostContentMessage(this.Context, origtable, DescribeComponent(this.CounterComponent) + " has filled the space available and cannot carry on onto a new page or column, so row " + (index + 1) + " onwards is not laid out.");
                     this.ContinueLayout = false;
                 }
             }
@@ -2044,11 +2055,44 @@ namespace Scryber.PDF.Layout
         // overflow methods
         //
 
+        #region protected static bool HasAvoidAncestorThatWouldMove(PDFLayoutBlock tableBlock)
+
+        /// <summary>
+        /// Returns true if a block the table is inside should not be split (break-inside: avoid) and is not at the top
+        /// of its page or column - so moving to the next page would move that block, and the table with it, whole,
+        /// rather than split the table. Mirrors the walk in LayoutEngineBase.MoveToNextRegion.
+        /// </summary>
+        protected static bool HasAvoidAncestorThatWouldMove(PDFLayoutBlock tableBlock)
+        {
+            var parent = tableBlock.Parent as PDFLayoutBlock;
+            while (null != parent && !(parent.Parent is PDFLayoutPage))
+            {
+                if (null != parent.Columns && parent.Columns.Length > 1)
+                    return false; //a column can be moved to before any block is
+                if (parent.Position.Height.HasValue || parent.Position.MaximumHeight.HasValue)
+                    return false; //a fixed height stops the overflow
+                if (parent.OverflowSplit == OverflowSplit.Never)
+                    return !IsFirstInItsPageOrColumn(parent);
+                parent = parent.Parent as PDFLayoutBlock;
+            }
+            return false;
+        }
+
+        #endregion
+
         #region protected virtual bool CanSplitTable()
+
+        /// <summary>
+        /// Set when a table that should not split (break-inside: avoid) has moved once and is still taller
+        /// than the space, so it now splits between rows like any other table.
+        /// </summary>
+        private bool _splitDespiteAvoid = false;
 
         protected virtual bool CanSplitTable()
         {
-            if (this.AllCells.CurrentGrid.Position.OverflowSplit == OverflowSplit.Never)
+            if (this._splitDespiteAvoid)
+                return true;
+            else if (this.AllCells.CurrentGrid.Position.OverflowSplit == OverflowSplit.Never)
                 return false;
             else if (this.IsInNotSplittingBlock)
                 return false;
@@ -2194,6 +2238,8 @@ namespace Scryber.PDF.Layout
             GridReference nextgrid = this.AllCells.BeginNewGrid(curr.TableStyle, curr.Position, this._rowIndex);
 
             nextgrid.TableBlock = newTable;
+            if (this._splitDespiteAvoid)
+                newTable.OverflowSplit = OverflowSplit.Any;
             avail.Y = 0;
 
             
