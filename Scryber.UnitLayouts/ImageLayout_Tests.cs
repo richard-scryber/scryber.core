@@ -2138,8 +2138,10 @@ namespace Scryber.UnitLayouts
             txtChars = line.Runs[9] as PDFTextRunCharacter;
             Assert.IsNotNull(txtChars);
 
-            //Important to keep the space 
-            Assert.AreEqual(" within the content of the", txtChars.Characters);
+            //Important to keep the space. The line is full: with full glyph widths (as a browser measures them)
+            //it is 575.6pt up to the next word in 575.3pt, so it wraps. It only fitted while the first glyph of
+            //"7. Inline" was measured 0.7pt short (its left side bearing, no longer taken off in OpenType 9.11.1).
+            Assert.AreEqual(" within the content of", txtChars.Characters);
 
             var txtBr = line.Runs[10] as PDFTextRunNewLine;
             Assert.AreEqual(0, txtBr.Width);
@@ -2158,7 +2160,7 @@ namespace Scryber.UnitLayouts
             txtChars = line.Runs[1] as PDFTextRunCharacter;
             Assert.IsNotNull(txtChars);
             //Important to keep the space at the end 
-            Assert.AreEqual("text on following line that will be text points high.", txtChars.Characters);
+            Assert.AreEqual("the text on following line that will be text points high.", txtChars.Characters);
 
 
             txtEnd = line.Runs[2] as PDFTextRunEnd;
