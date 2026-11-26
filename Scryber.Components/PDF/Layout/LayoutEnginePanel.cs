@@ -88,15 +88,6 @@ namespace Scryber.PDF.Layout
 
         }
 
-        /// <summary>
-        /// Lets an inheritor change the position options for the block, before it is laid out.
-        /// The options passed can be shared with other components, so change a clone. The base returns them unchanged.
-        /// </summary>
-        protected virtual PDFPositionOptions AdjustPositionOptions(PDFPositionOptions pos)
-        {
-            return pos;
-        }
-
         #region shrink to the content width
 
         /// <summary>

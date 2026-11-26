@@ -223,6 +223,8 @@ add(G, "TableSplit_98_NamedPageChangeMidRow", intro(10) + '<div style="page: wid
 add(G, "TableSplit_99_LandscapePageSplit", intro(10) + table(three(5, 90, 8), HEAD3) + AFTER, css="@page { size: A4 landscape; }")
 
 # ---------------------------------------------------------------- K. never silent
+add(G, "TableSplit_100_SplitRowInsideDiv", intro(20) + '<div class="box">' + table(three(5, 90, 8), HEAD3) + "</div>" + AFTER, why="Re-entering a page must not shrink the table piece (or the div around it) to nothing")
+add(G, "TableSplit_101_SplitRowInsideTwoDivs", intro(20) + '<div style="padding: 6pt;"><div class="box">' + table(three(70, 120, 8), HEAD3) + "</div></div>" + AFTER, why="Every block on the path is re-entered and closed again")
 add(G, "TableSplit_N1_ClippedRow_WarnsInTraceLog", table([row('<td style="height: 1000pt;">Fixed</td>', "b", "c"), AFTER3]), chrome=False, why="Trace log only. The height is on the cell: Scryber ignores height on a <tr>")
 add(G, "TableSplit_N2_ClippedCell_Warns", table([row(f'<td style="overflow: hidden; height: 100pt;">{L("Hidden", 40)}</td>', "b", "c")]), chrome=False, why="Trace log only")
 add(G, "TableSplit_N3_TruncatedBlock_Warns", '<div style="height: 200pt; overflow: hidden;">' + L("Cut", 40) + "</div>", chrome=False, why="Trace log only")

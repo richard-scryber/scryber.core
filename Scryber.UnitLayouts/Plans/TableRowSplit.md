@@ -195,18 +195,23 @@ CSSTableSplit_10 produced 94 pages, and CSSTableSplit_13 produced 65.
 
 On 9.11.0 against Chrome, before and after Phase 1:
 
-| Result | 9.11.0 | Phase 1 | Phase 2 |
-|---|---|---|---|
-| Nothing lost | 37 | 49 | 52 (of 150: Avoid_05, plus the new Avoid_09 and 10) |
-| Content lost, with a warning | 3 | 98 | 97 |
-| Content lost, without a warning | 90 | 0 | 0 |
-| Runaway pages | 16 | 0 | 0 |
-| Throws | 2 | 1 (TableSplit_77, Phase 3) | 1 (TableSplit_77) |
+| Result | 9.11.0 | Phase 1 | Phase 2 | Phase 3 |
+|---|---|---|---|---|
+| Nothing lost | 37 | 49 | 52 (of 150: Avoid_05, plus the new Avoid_09 and 10) | 98 (of 152) |
+| Content lost, with a warning | 3 | 98 | 97 | 53 |
+| Content lost, without a warning | 90 | 0 | 0 | 0 |
+| Runaway pages | 16 | 0 | 0 | 0 |
+| Throws | 2 | 1 (TableSplit_77, Phase 3) | 1 (TableSplit_77) | 1 (TableSplit_77) |
+
+Of the 53 still losing content (all reported): 13 CSS tables, 17 grids, 13 rowspan groups and 9 nested tables (phase 4); TableSplit_94 (a table in an absolutely positioned block, which Scryber never lets overflow), 95 (an inline-block table, measured only) and 98 (a named page of a smaller size mid-row); and the known gaps below.
 
 Seen along the way, for later phases:
 - ~~Avoid_02 puts one line more than Chrome on the page it moves to~~ Fixed in Phase 2: `PDFLayoutBlock.ResetAvailableHeight` now takes the padding off its columns, as `InitRegions` does.
 - ~~Avoid_05 stops at the page bottom~~ Fixed in Phase 2.
 - With `border-collapse: collapse`, Chrome counts the shared border in each row's height (1pt here) and Scryber doesn't, so Scryber fits a row or two more per page in long tables (Avoid_05: 39 against 37). A border-model parity bug, separate from splitting; fixing it moves page breaks in existing tables. Avoid_05 and Avoid_09 check pages, not rows, because of it.
+- `<caption>` is not supported (the HTML parser skips it), so TableSplit_89 has no caption.
+- Scryber shares a 100% table's width equally between its columns; Chrome's automatic layout gives long text most of it (TableSplit_87 takes 6 pages to Chrome's 3).
+- A row that moves whole onto a smaller page (a named page in landscape) cannot fit what it already laid out; the rest is cut off and reported (TableSplit_98). Chrome starts the named page first, so the row never moves there part-laid-out.
 - The Tidewell repros set no font size. Scryber's default text is 16pt where Chrome's is 16px (12pt), so they use more pages than Chrome, for that reason only. Separate from this work.
 - Scryber ignores `height` on a `<tr>` ("unsupported ... style items ... on a table row"). Chrome treats it as a minimum. The explicit-height cases put the height on the cell instead.
 - `display: table-header-group` and `table-footer-group` aren't supported ("display could not be set"), so CSSTableSplit_10 and 11 have no repeating group. That's a feature gap, separate from this work.
@@ -231,15 +236,23 @@ Seen along the way, for later phases:
   - Tests: `ReEnterPage_Tests` 01 to 06, using a test panel that holds a child back and lays it out on page 1 after reaching page 2.
 - [x] **3b.** Link and form-field registration works on a re-entered page (ReEnter_06 for links; fields use the same `CurrentPage`). Page numbers too (ReEnter_05). TableSplit_63 checks it inside a table once rows split.
 
-- [ ] The table engine reads the row's `OverflowSplit` (R and A rules).
-- [ ] Add split mode to `DoLayoutTableRow`: discard the first layout, create P0, and keep the list of pieces.
-- [ ] Fix the two exceptions (TableSplit_77, TableSplit_95).
-- [ ] Add the hook that lets a cell that overflows ask the table engine for its next piece.
-- [ ] Go back to P0 for each following cell by switching the row and region pointers.
-- [ ] Final heights: fixed pieces, the last piece sized to the tallest cell, empty cell parts filled in.
-- [ ] Slice borders in both border models (`LayoutEngineTable_BorderModel`), and paint backgrounds on every piece.
-- [ ] Repeat the header rows above every piece, and place the footer rows after the last piece.
-- [ ] Write the tests in groups A to F, H, I and K, except those marked phase 4.
+Done 26 Nov (`LayoutEngineTable_RowSplit.cs`). How it works, as built - it differs from the first plan in one place: there is no first layout to discard. The first piece is given the space left on the page from the start, so a cell that does not fit overflows during its own layout, and the overflow is taken there.
+
+- [x] The table engine reads the row's `break-inside` (R and A rules): `RowSplitState.AllowSplitInPlace` for `auto`; avoid rows move whole once (`MoveSplitRowWhole`), then split.
+- [x] Split mode in `DoLayoutTableRow`: a row that can split (`CanSplitRow`) gets the space left as its height, and its pieces are kept in `RowSplitState.Pieces`.
+- [x] The hook: `LayoutEngineBase.TryContinueInNextPiece`, called from the overflow walk on the engine that owns each block, before the block is moved or split. The table takes the overflow at its row piece, closes the cell's blocks, moves to the next piece (re-entering its page, or creating it on a new page with the header rows repeated - `CreateNextRowPiece`), and starts the cell's blocks again in the same column.
+- [x] Each following cell goes back to the first piece (`BeginSplitRowCell`), re-entering its page.
+- [x] Final heights (`EndRowSplit`): every piece but the last fills to the bottom of its page; the last is as tall as its tallest cell; a cell that ended early gets an empty part, with its borders and background, in each later piece (`AddEmptyCellParts`).
+- [x] Header rows repeat above every piece; footer rows come after the last (TableSplit_17, 18).
+- [x] Cells in a splitting row do not clip (`LayoutEngineTableCell.ContinuesAcrossRowPieces`, through a new `AdjustPositionOptions` on the engines, which also applies to continuation blocks). Position options from a full style are cached and shared, so they are cloned, never changed.
+- [x] Content that does not fit even an empty piece (a line or image taller than a page) is clipped and reported, not carried into empty piece after empty piece (TableSplit_46, rule I).
+- [x] An avoid table that has moved once (or starts at the top of a page) lets its rows split.
+- [x] Re-entering a block never leaves it smaller than it was (`PDFLayoutDocument.Return`): a table grid's block is sized by the table, not its region, and shrank to nothing inside a div (TableSplit_100, 101; ReEnter_07).
+- [ ] Slice padding at a break as Chrome does: a split cell keeps its bottom padding and border in the first piece (and top in the next), so a piece can hold a line fewer than Chrome's. Borders draw as before (`box-decoration-break` defaults to clone in Scryber).
+- [ ] TableSplit_77 still throws (a nested table with images; phase 4). TableSplit_95 no longer throws, but an inline-block table is only measured, never split (reported).
+- [x] Tests: `TableRowSplit_Tests` (01: 68 cases match Chrome line for line; 02: 26 more lose nothing and have the same page count; 03: empty cell parts), `ReEnterPage_Tests` 07, cases TableSplit_100 and 101. N5 and N6 run over every case.
+
+Not split yet - kept together as before, and phase 4: rows with an explicit height, rowspan groups, nested tables (either side), CSS tables and grids, tables that clip.
 
 ### Phase 4: harder cases (2 to 3 days)
 

@@ -49,11 +49,15 @@ namespace Scryber.PDF.Layout
             _opened = new List<PDFLayoutBlock>();
         }
 
-        internal void SetOpened(List<PDFLayoutBlock> opened, bool reopenedPage)
+        internal void SetOpened(List<PDFLayoutBlock> opened, Scryber.Drawing.Size[] closedSizes, bool reopenedPage)
         {
             _opened = opened;
+            ClosedSizes = closedSizes;
             ReOpenedPage = reopenedPage;
         }
+
+        /// <summary>The size of each re-opened block (in the order of OpenedBlocks) when it was re-opened.</summary>
+        internal Scryber.Drawing.Size[] ClosedSizes { get; private set; }
 
         /// <summary>
         /// Closes the re-opened blocks (and the page, if it was closed) and makes the page that was current

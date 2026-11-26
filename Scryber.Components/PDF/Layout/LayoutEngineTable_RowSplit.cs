@@ -92,8 +92,8 @@ namespace Scryber.PDF.Layout
                 reason = "it has an explicit height";
             else if (this.AllCells.CurrentGrid.Position.OverflowAction == OverflowAction.Clip)
                 reason = "the table clips its content";
-            else if (!this.CanSplitTable())
-                reason = "the table should not split";
+            else if (!this.CanSplitTable() && !(_didmovefulltable || IsFirstInItsPageOrColumn(tableblock)))
+                reason = "the table should not split"; //it moves whole first (once); after that its rows split
             else if (HasAvoidAncestorThatWouldMove(tableblock))
                 reason = "the table is in a block that should not split";
             else if (IsRowSpannedFromPreviousRow(index) || GetRowspanGroupEnd(index) != index)
@@ -240,6 +240,10 @@ namespace Scryber.PDF.Layout
                 return maxh;
             }
 
+            //A cell that ended in an earlier piece still has a (empty) part in each later piece, with its borders and background.
+            for (int i = 1; i < split.Pieces.Count; i++)
+                this.AddEmptyCellParts(split, rowindex, split.Pieces[i]);
+
             //Every piece but the last fills the space it was given, to the bottom of its page.
             //The last is as tall as its tallest cell. Each cell in a piece is the height of the piece.
             Unit lastHeight = Unit.Zero;
@@ -283,6 +287,57 @@ namespace Scryber.PDF.Layout
 
             this._tblRef.AllRows[rowindex].ExplicitHeight = split.PieceHeights[0];
             return lastHeight;
+        }
+
+        /// <summary>
+        /// Adds an empty block for each cell that has no content in this piece of the row, so its borders and background
+        /// carry on down the piece, as in a browser. The piece's page is re-entered if it has been closed.
+        /// </summary>
+        private void AddEmptyCellParts(RowSplitState split, int rowindex, PDFLayoutBlock piece)
+        {
+            List<int> missing = null;
+            for (int col = 0; col < this.AllCells.TotalColumnCount && col < piece.Columns.Length; col++)
+            {
+                CellReference cref = this.AllCells.AllCells[rowindex, col];
+                if (null == cref || cref.Type != CellContentType.Content || null == cref.Cell || !cref.Cell.Visible)
+                    continue;
+                if (cref.FullStyle.GetValue(StyleKeys.PositionDisplayKey, DisplayMode.Block) == DisplayMode.Invisible)
+                    continue;
+                if (null != LastBlockIn(piece.Columns[col]))
+                    continue;
+
+                if (null == missing)
+                    missing = new List<int>();
+                missing.Add(col);
+            }
+
+            if (null == missing)
+                return;
+
+            PDFLayoutReEntry reentry = piece.IsClosed ? this.DocumentLayout.ReEnter(piece) : null;
+            try
+            {
+                foreach (int col in missing)
+                {
+                    CellReference cref = this.AllCells.AllCells[rowindex, col];
+                    piece.SetCurrentColumn(col);
+                    CopyColumnBounds(split.Pieces[0], piece, col);
+                    PDFLayoutRegion region = piece.Columns[col];
+
+                    PDFPositionOptions pos = cref.FullStyle.CreatePostionOptions(this.Context.PositionDepth > 0).Clone();
+                    PDFLayoutBlock empty = piece.BeginNewContainerBlock(cref.Cell, this, cref.FullStyle, DisplayMode.Block);
+                    Rect total = new Rect(Unit.Zero, Unit.Zero, region.TotalBounds.Width, Unit.Zero);
+                    empty.InitRegions(total, pos, cref.FullStyle.CreateColumnOptions(), this.Context);
+                    empty.BlockRepeatIndex = split.Pieces.IndexOf(piece);
+                    empty.Close();
+                    region.AddToSize(empty);
+                }
+            }
+            finally
+            {
+                if (null != reentry)
+                    reentry.Return();
+            }
         }
 
         /// <summary>
@@ -453,6 +508,9 @@ namespace Scryber.PDF.Layout
                 return false;
             origRegion.RemoveItem(row);
 
+            //The table is splitting here (it may be one that should not, but has already moved once)
+            this.MarkTableSplitting(origTable);
+
             origGrid.EndRowIndex = split.RowIndex - 1;
             Size origSize = origGrid.CalculateContentSize();
             if (!origTable.IsClosed)
@@ -489,10 +547,42 @@ namespace Scryber.PDF.Layout
             row.ResetAvailableHeight(h, true);
             split.PieceHeights[0] = h;
 
+            //A new page smaller than the space the row had (a named page of another size) cannot hold what is
+            //already laid out in the row: what is past the bottom of the page is cut off. Never silently.
+            Unit laidOut = LaidOutHeight(row);
+            if (laidOut > h)
+                LogLostContentMessage(this.Context, row, "Row " + (split.RowIndex + 1) + " of " + DescribeComponent(this.CounterComponent) + " moved to a new page with less space than it had, so the content already laid out in it is cut off at the bottom of the page.");
+
             if (this.Context.ShouldLogVerbose)
-                this.Context.TraceLog.Add(TraceLevel.Verbose, TableEngineLogCategory, "Moved row " + (split.RowIndex + 1) + " of " + DescribeComponent(this.CounterComponent) + " whole to a new page, as it does not fit the space left");
+                this.Context.TraceLog.Add(TraceLevel.Verbose, TableEngineLogCategory, "Moved row " + (split.RowIndex + 1) + " of " + DescribeComponent(this.CounterComponent) + " whole to a new page, as it does not fit the space left, with a height of " + h);
 
             return true;
+        }
+
+        /// <summary>
+        /// The height of the content laid out in the block so far, including the open blocks inside it.
+        /// </summary>
+        private static Unit LaidOutHeight(PDFLayoutBlock block)
+        {
+            Unit max = Unit.Zero;
+            foreach (PDFLayoutRegion col in block.Columns)
+            {
+                Unit h = col.UsedSize.Height;
+                PDFLayoutItem last = col.Contents.Count > 0 ? col.Contents[col.Contents.Count - 1] : null;
+                if (last is PDFLayoutBlock open && !open.IsClosed)
+                    h += LaidOutHeight(open) + open.Position.Padding.Top + open.Position.Padding.Bottom + open.Position.Margins.Top + open.Position.Margins.Bottom;
+                max = Unit.Max(max, h);
+            }
+            return max;
+        }
+
+        /// <summary>
+        /// The table splits from here on (it may be one that should not split, but is too tall): its blocks must say so.
+        /// </summary>
+        private void MarkTableSplitting(PDFLayoutBlock table)
+        {
+            this._splitDespiteAvoid = true;
+            table.OverflowSplit = OverflowSplit.Any;
         }
 
         /// <summary>
@@ -616,7 +706,7 @@ namespace Scryber.PDF.Layout
             if (!table.IsClosed)
                 table.Close();
             table.SetContentSize(gridSize.Width, gridSize.Height);
-            table.OverflowSplit = OverflowSplit.Any;
+            this.MarkTableSplitting(table);
 
             PDFLayoutRegion tregion = table.CurrentRegion;
             PDFLayoutBlock tblock = table;

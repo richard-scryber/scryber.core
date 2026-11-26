@@ -3283,6 +3283,16 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
+        /// <summary>
+        /// Lets an inheritor change the position options for its block, before it is laid out (and for each block
+        /// that continues it in another region). The options passed can be shared with other components, so change
+        /// a clone. The base returns them unchanged.
+        /// </summary>
+        protected virtual PDFPositionOptions AdjustPositionOptions(PDFPositionOptions pos)
+        {
+            return pos;
+        }
+
         #region protected internal virtual bool TryContinueInNextPiece(...)
 
         /// <summary>
@@ -3324,7 +3334,7 @@ namespace Scryber.PDF.Layout
 
             int repeatindex = blockToClose.BlockRepeatIndex + 1;
 
-            PDFPositionOptions position = this.FullStyle.CreatePostionOptions(this.Context.PositionDepth > 0);
+            PDFPositionOptions position = this.AdjustPositionOptions(this.FullStyle.CreatePostionOptions(this.Context.PositionDepth > 0));
             PDFColumnOptions options = this.FullStyle.CreateColumnOptions();
 
             Rect total = new Rect(new Point(0, joinToRegion.Height), joinToRegion.UnusedBounds.Size);

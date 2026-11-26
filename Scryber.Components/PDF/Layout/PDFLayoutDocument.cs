@@ -240,12 +240,14 @@ namespace Scryber.PDF.Layout
             if (reopenPage)
                 page.ReOpenPage();
 
+            var closedSizes = new Size[chain.Count];
             for (int i = chain.Count - 1; i >= 0; i--)
             {
                 PDFLayoutBlock one = chain[i];
                 if (!one.CanReOpenForLayout)
                     throw new InvalidOperationException("The block " + one + " was not closed after layout, so cannot be re-entered");
 
+                closedSizes[i] = one.TotalBounds.Size;
                 Unit closedHeight = one.ReOpenForLayout();
                 if (one != page.ContentBlock)
                 {
@@ -256,7 +258,7 @@ namespace Scryber.PDF.Layout
                 }
             }
 
-            reentry.SetOpened(chain, reopenPage);
+            reentry.SetOpened(chain, closedSizes, reopenPage);
 
             this.CurrentPage = page;
             this.CurrentPageIndex = page.PageIndex;
@@ -290,6 +292,19 @@ namespace Scryber.PDF.Layout
                 if (one.CurrentRegion != null && !one.CurrentRegion.IsClosed)
                     one.CurrentRegion.Close();
                 one.Close();
+
+                //Re-entering only adds content, so a block is never smaller than it was when it was re-opened.
+                //(Some engines set the size of their blocks themselves - a table grid's block is sized from its
+                //rows - and closing again would shrink it to the content of its region.)
+                Size before = reentry.ClosedSizes[i];
+                Rect total = one.TotalBounds;
+                if (total.Height < before.Height || total.Width < before.Width)
+                {
+                    total.Height = Unit.Max(total.Height, before.Height);
+                    total.Width = Unit.Max(total.Width, before.Width);
+                    one.TotalBounds = total;
+                    one.Size = total.Size;
+                }
 
                 if (one != page.ContentBlock)
                     ((PDFLayoutBlock)one.Parent).CurrentRegion.AddToSize(one);

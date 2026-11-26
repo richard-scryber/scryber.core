@@ -29,7 +29,9 @@ namespace Scryber.UnitLayouts
             /// <summary>Re-enter its block on the first page, then return without adding anything.</summary>
             RoundTrip,
             /// <summary>Try to re-enter the first child's block, which is not the last thing on the page.</summary>
-            NotTheLastBlock
+            NotTheLastBlock,
+            /// <summary>Give the block a size of its own (as a table does its grids), then round trip.</summary>
+            ExplicitSizeKept
         }
 
         /// <summary>
@@ -99,6 +101,14 @@ namespace Scryber.UnitLayouts
                             reentry.Return();
                             _panel.HeightAfter = firstBlock.Height.PointsValue;
                             _panel.ParentUsedAfter = parentRegion.UsedSize.Height.PointsValue;
+                            break;
+
+                        case ReEnterAction.ExplicitSizeKept:
+                            var total = firstBlock.TotalBounds;
+                            total.Height = 500;
+                            firstBlock.TotalBounds = total;
+                            using (layout.ReEnter(firstBlock)) { }
+                            _panel.HeightAfter = firstBlock.Height.PointsValue;
                             break;
 
                         case ReEnterAction.NotTheLastBlock:
@@ -282,6 +292,20 @@ namespace Scryber.UnitLayouts
             Assert.IsNull(panel.Error, "Re-entering threw: " + panel.Error);
             Assert.AreEqual(0, Arrangement(doc, "Page ").PageIndex);
             Assert.AreEqual(0, number.GetFirstArrangement().PageIndex, "The page number is laid out on page 1");
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
+        public void ReEnter_07_BlockIsNeverSmallerAfterReturning()
+        {
+            //Some engines size their blocks themselves (a table's grid is sized from its rows, which are not in its
+            //region's used size). Closing again after a re-entry must not shrink such a block back to its region.
+            var (doc, panel, log) = Build(ReEnterAction.ExplicitSizeKept);
+            using (var ms = DocStreams.GetOutputStream("ReEnter_07_ExplicitSize.pdf"))
+                doc.SaveAsPDF(ms);
+
+            Assert.IsNull(panel.Error, "Re-entering threw: " + panel.Error);
+            Assert.AreEqual(500, panel.HeightAfter, 0.01, "The block should keep the size it was given");
         }
 
         [TestCategory(TestCategoryName)]
