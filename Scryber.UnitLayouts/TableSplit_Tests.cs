@@ -26,7 +26,6 @@ namespace Scryber.UnitLayouts
         /// </summary>
         public static readonly Dictionary<string, (string[] Words, string Why)> KnownGaps = new Dictionary<string, (string[], string)>()
         {
-            { "TableSplit_89_CaptionOnSplitTable", (new[] { "The", "caption" }, "<caption> is not supported: the HTML parser skips it (HTMLParserSettings.DefaultSkipOverTags)") }
         };
 
         /// <summary>

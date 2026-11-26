@@ -146,6 +146,9 @@ namespace Scryber.PDF.Layout
 
                 this.Context.PerformanceMonitor.Begin(PerformanceMonitorType.Table_Build_Process);
 
+                //A caption is laid out as a block just above the table, as wide as the table
+                this.LayoutCaption(tablepos);
+
                 PDFLayoutBlock tableBlock = this.CurrentBlock.BeginNewContainerBlock(this.Table, this, this.FullStyle, tablepos.DisplayMode);
 
                 Rect available = this.CalculateTableSpace(tableBlock, tablepos);
@@ -182,6 +185,7 @@ namespace Scryber.PDF.Layout
                 //TODO: Reassess the required widths of columns in the entire table.
 
                 this.PushConsistentCellWidths();
+                this.AlignCaptionToTable();
                 this.PushRepeatingRowHeaderHeight();
 
                 if (this.Context.ShouldLogDebug)
@@ -1539,6 +1543,9 @@ namespace Scryber.PDF.Layout
             {
                 tableWidth += finalwidths[colIndex];
             }
+
+            //A table with no set width is as wide as its content - and at least as wide as its caption's content
+            tableWidth = this.WidenForCaption(finalwidths, tableWidth);
 
             
             for(int colIndex = 0; colIndex < this.AllCells.TotalColumnCount; colIndex++)
