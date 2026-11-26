@@ -126,8 +126,6 @@ namespace Scryber.PDF.Layout
                 reason = "the table clips its content";
             else if (!this.CanSplitTable() && !(_didmovefulltable || IsFirstInItsPageOrColumn(tableblock)))
                 reason = "the table should not split"; //it moves whole first (once); after that its rows split
-            else if (IsRowSpannedFromPreviousRow(index))
-                reason = "it is spanned by a cell in a row above"; //the first row of the group splits, with the spanning cell in it
 
             if (null != reason)
             {
@@ -273,7 +271,7 @@ namespace Scryber.PDF.Layout
             List<int> missing = null;
             for (int col = 0; col < this.AllCells.TotalColumnCount && col < piece.Columns.Length; col++)
             {
-                CellReference cref = this.AllCells.AllCells[rowindex, col];
+                CellReference cref = this.GetCellOrSpanningCell(rowindex, col);
                 if (null == cref || cref.Type != CellContentType.Content || null == cref.Cell || !cref.Cell.Visible)
                     continue;
                 if (cref.FullStyle.GetValue(StyleKeys.PositionDisplayKey, DisplayMode.Block) == DisplayMode.Invisible)
@@ -294,7 +292,7 @@ namespace Scryber.PDF.Layout
             {
                 foreach (int col in missing)
                 {
-                    CellReference cref = this.AllCells.AllCells[rowindex, col];
+                    CellReference cref = this.GetCellOrSpanningCell(rowindex, col);
                     piece.SetCurrentColumn(col);
                     CopyColumnBounds(split.Pieces[0], piece, col);
                     PDFLayoutRegion region = piece.Columns[col];
@@ -306,6 +304,14 @@ namespace Scryber.PDF.Layout
                     empty.BlockRepeatIndex = split.Pieces.IndexOf(piece);
                     empty.Close();
                     region.AddToSize(empty);
+
+                    //The part of a cell spanning down from a row above, in the last piece, runs on beside the rows below
+                    if (this.AllCells.AllCells[rowindex, col]?.Type == CellContentType.SpannedRow && piece == split.Pieces[split.Pieces.Count - 1])
+                    {
+                        if (null == _spanParts)
+                            _spanParts = new Dictionary<(int, int), PDFLayoutBlock>();
+                        _spanParts[(rowindex, col)] = empty;
+                    }
                 }
             }
             finally
@@ -313,6 +319,31 @@ namespace Scryber.PDF.Layout
                 if (null != reentry)
                     reentry.Return();
             }
+        }
+
+        /// <summary>
+        /// The part, in the last piece of a split row, of a cell that spans down into that row from above - by row and column.
+        /// </summary>
+        private Dictionary<(int, int), PDFLayoutBlock> _spanParts;
+
+        private PDFLayoutBlock GetSpanPart(int rowIndex, int column)
+        {
+            return null != _spanParts && _spanParts.TryGetValue((rowIndex, column), out PDFLayoutBlock part) ? part : null;
+        }
+
+        /// <summary>
+        /// The cell at the row and column - or, if that place is spanned by a cell from a row above, that cell.
+        /// Columns spanned from the left are skipped (null).
+        /// </summary>
+        private CellReference GetCellOrSpanningCell(int rowindex, int col)
+        {
+            CellReference cref = this.AllCells.AllCells[rowindex, col];
+            if (null != cref && cref.Type == CellContentType.SpannedRow)
+            {
+                int from = GetStartingRowForRowSpanFromAbove(rowindex, col);
+                cref = from >= 0 ? this.AllCells.AllCells[from, col] : null;
+            }
+            return cref;
         }
 
         /// <summary>
@@ -414,6 +445,15 @@ namespace Scryber.PDF.Layout
                 return true; //moved once already (R3)
             if (IsRowAtTopOfItsPage(piece))
                 return true; //moving would not give it more space (R3a)
+            int groupStart = this.GetSplitGroupStart(split.RowIndex);
+            if (groupStart < split.RowIndex)
+            {
+                //A row in a rowspan group moves with its group - unless the group cannot move (its first row has split,
+                //or is at the top of its page already), when the row splits where it is.
+                PDFLayoutBlock first = this._tblRef.AllRows[groupStart].Block;
+                if (null != GetSplitRowLastPiece(groupStart) || null == first || IsRowAtTopOfItsPage(first))
+                    return true;
+            }
             if (split.AllowSplitInPlace && CellHasContent(piece, split.Column))
                 return true; //break-inside: auto, and something of the cell fits (A1)
 
@@ -500,12 +540,29 @@ namespace Scryber.PDF.Layout
             //so closing the table does not close it.
             if (origRegion.Contents.Count == 0 || origRegion.Contents[origRegion.Contents.Count - 1] != row)
                 return false;
+
+            //A row in a rowspan group moves with the rows of its group above it, which must be just above it in this grid
+            int groupStart = this.GetSplitGroupStart(split.RowIndex);
+            var previous = new List<PDFLayoutBlock>();
+            for (int i = groupStart; i < split.RowIndex; i++)
+            {
+                PDFLayoutBlock prev = this._tblRef.AllRows[i].Block;
+                if (null == prev)
+                    continue;
+                int at = origRegion.Contents.IndexOf(prev);
+                if (at < 0 || at != origRegion.Contents.Count - 1 - (split.RowIndex - i))
+                    return false; //the group is not together at the end of this grid - it splits where it is
+                previous.Add(prev);
+            }
+
             origRegion.RemoveItem(row);
+            foreach (PDFLayoutBlock prev in previous)
+                origRegion.Contents.Remove(prev);
 
             //The table is splitting here (it may be one that should not, but has already moved once)
             this.MarkTableSplitting(origTable);
 
-            origGrid.EndRowIndex = split.RowIndex - 1;
+            origGrid.EndRowIndex = groupStart - 1;
             Size origSize = origGrid.CalculateContentSize();
             if (!origTable.IsClosed)
                 origTable.Close();
@@ -513,19 +570,25 @@ namespace Scryber.PDF.Layout
 
             PDFLayoutRegion tregion = origRegion;
             PDFLayoutBlock tblock = origTable;
-            this._rowIndex = split.RowIndex;
+            this._rowIndex = groupStart;
             bool newPage;
             if (!this.MoveToNextRegion(Unit.Zero, ref tregion, ref tblock, out newPage))
             {
-                //Cannot move: put the row back where it was
+                //Cannot move: put the rows back where they were
                 origTable.ReOpen();
                 origRegion.ReOpen(includeChildren: false);
+                foreach (PDFLayoutBlock prev in previous)
+                    origRegion.Contents.Add(prev);
                 origRegion.Contents.Add(row);
+                this._rowIndex = split.RowIndex;
                 return false;
             }
+            this._rowIndex = split.RowIndex;
 
             if (origGrid.EndRowIndex < 0)
                 origTable.ExcludeFromOutput = true; //nothing left in the old grid
+            else if (groupStart < split.RowIndex && groupStart > 0 && IsOnlyRepeatingHeadersAbove(groupStart))
+                HideRowsAbove(groupStart); //a group that moves leaves no header rows alone behind it (as MovePreviousRows)
 
             split.MovedWhole = true;
 
@@ -534,10 +597,20 @@ namespace Scryber.PDF.Layout
 
             GridReference grid = this.AllCells.CurrentGrid;
             PDFLayoutRegion newRegion = grid.TableBlock.CurrentRegion;
+            Unit y = repeath;
+            foreach (PDFLayoutBlock prev in previous)
+            {
+                newRegion.AddExistingItem(prev);
+                prev.Offset(0, y - prev.TotalBounds.Y);
+                y += prev.Height;
+            }
             newRegion.AddExistingItem(row);
-            row.Offset(0, repeath - row.TotalBounds.Y);
+            row.Offset(0, y - row.TotalBounds.Y);
+            //rows are placed by their offset, not the region's used size (as StartNewTableInAnotherRegion)
+            newRegion.UsedSize = Size.Empty;
+            this._rowOffset = y;
 
-            Unit h = grid.AvailableSpace.Height - repeath;
+            Unit h = grid.AvailableSpace.Height - y;
             row.ResetAvailableHeight(h, true);
             split.PieceHeights[0] = h;
 
@@ -551,6 +624,16 @@ namespace Scryber.PDF.Layout
                 this.Context.TraceLog.Add(TraceLevel.Verbose, TableEngineLogCategory, "Moved row " + (split.RowIndex + 1) + " of " + DescribeComponent(this.CounterComponent) + " whole to a new page, as it does not fit the space left, with a height of " + h);
 
             return true;
+        }
+
+        /// <summary>
+        /// The first row of the rowspan group the row is in (the row itself if it is not spanned from a row above).
+        /// </summary>
+        private int GetSplitGroupStart(int rowIndex)
+        {
+            if (rowIndex > 0 && IsRowSpannedFromPreviousRow(rowIndex))
+                return Math.Max(0, GetRowspanGroupStart(rowIndex - 1));
+            return rowIndex;
         }
 
         /// <summary>

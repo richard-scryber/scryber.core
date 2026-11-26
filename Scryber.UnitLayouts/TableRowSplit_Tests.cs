@@ -69,6 +69,7 @@ namespace Scryber.UnitLayouts
             "TableSplit_80_ColspanTallRow",
             "TableSplit_86_EmptyAndHiddenCells",
             "TableSplit_88_ColumnWidthsSameOnEveryPiece",
+            "TableSplit_89_CaptionOnSplitTable",
             "TableSplit_99_LandscapePageSplit",
             "Avoid_01_AvoidBlockFits_MovesWhole",
             "Avoid_02_AvoidBlockTallerThanPage_MovesOnceThenSplits",
@@ -162,6 +163,7 @@ namespace Scryber.UnitLayouts
             "GridSplit_15_GridItemWithInnerBlocksAvoid",
             "GridSplit_17_AlignItemsInSplitRow",
             "GridSplit_19_NamedAreasTallArea",
+            "RowspanSplit_08_ChainedRowspans",
             "RowspanSplit_12_GroupLastInTable_FooterAfter",
             "RowspanSplit_18_GroupAfterSplitRow"
         };

@@ -1337,7 +1337,23 @@ namespace Scryber.PDF.Layout
                     }
 
                     for (int spanRow = r + 1; spanRow <= lastSpanRow; spanRow++)
+                    {
                         combinedHeight += rowHeights[spanRow];
+
+                        //A row of the group that split across pages: the cell runs to the bottom of that row's first
+                        //piece, and carries on from its part in the row's last piece
+                        PDFLayoutBlock spanned = GetSplitRowLastPiece(spanRow);
+                        PDFLayoutBlock part = null != spanned ? GetSpanPart(spanRow, c) : null;
+                        if (null != part)
+                        {
+                            Rect upto = spanBlock.TotalBounds;
+                            upto.Height = combinedHeight;
+                            spanBlock.TotalBounds = upto;
+
+                            spanBlock = part;
+                            combinedHeight = spanned.Height;
+                        }
+                    }
 
                     Rect bounds = spanBlock.TotalBounds;
                     bounds.Height = combinedHeight;
