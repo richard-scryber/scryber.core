@@ -250,7 +250,7 @@ Done 26 Nov (`LayoutEngineTable_RowSplit.cs`). How it works, as built - it diffe
 - [x] Content that does not fit even an empty piece (a line or image taller than a page) is clipped and reported, not carried into empty piece after empty piece (TableSplit_46, rule I).
 - [x] An avoid table that has moved once (or starts at the top of a page) lets its rows split.
 - [x] Re-entering a block never leaves it smaller than it was (`PDFLayoutDocument.Return`): a table grid's block is sized by the table, not its region, and shrank to nothing inside a div (TableSplit_100, 101; ReEnter_07).
-- [ ] Slice padding at a break as Chrome does: a split cell keeps its bottom padding and border in the first piece (and top in the next), so a piece can hold a line fewer than Chrome's. Borders draw as before (`box-decoration-break` defaults to clone in Scryber).
+- [x] Padding at a break: **decided 26 Nov, keep Scryber's way.** A split cell keeps its bottom padding and border in each piece (Chrome slices them off), so a piece can hold a line fewer than Chrome's. Richard: it's better this way.
 - [ ] TableSplit_77 still throws (a nested table with images; phase 4). TableSplit_95 no longer throws, but an inline-block table is only measured, never split (reported).
 - [x] Tests: `TableRowSplit_Tests` (01: 68 cases match Chrome line for line; 02: 26 more lose nothing and have the same page count; 03: empty cell parts), `ReEnterPage_Tests` 07, cases TableSplit_100 and 101. N5 and N6 run over every case.
 
@@ -264,7 +264,7 @@ Not split yet - kept together as before, and phase 4: rows with an explicit heig
 - [x] Rowspan groups, rules O1 to O3 and O4 for the first row: the group's first row splits like any other, the spanning cell carries on across its pieces, and runs on from the last piece alongside the group's other rows (`AdjustRowspanCellHeights`). The group's rows are not moved as a group once its first row has split. Scryber still puts the spanning cell's height in the first row; Chrome shares it among the spanned rows, so row B can be a page later than Chrome's.
 - [ ] O4 for a later row of a group (RowspanSplit_05, 06): a tall cell in a row spanned from above is kept together (clipped, reported). The spanning cell would need parts in that row's pieces.
 - [ ] Chained rowspans (RowspanSplit_08), kept together as before.
-- [ ] Slice images taller than a page across pieces (rule I). Clipped and reported for now.
+- [ ] Images taller than a page (rule I): **decided 26 Nov, never slice them as Chrome does.** Scale the image down to fit, or clip it (clipped and reported today). Which of the two is still to settle.
 - [x] `vertical-align: middle` in a split cell (TableSplit_60) matches Chrome; RowspanSplit_17 too.
 - [x] Tests: `TableRowSplit_Tests` lists now 82 exact and 52 nothing-lost cases, across tables, CSS tables, grids, nested tables and rowspans.
 
