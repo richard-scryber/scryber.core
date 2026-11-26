@@ -1270,6 +1270,10 @@ namespace Scryber.PDF.Layout
                     this.Context.PositionDepth += 1;
                     decrementDepthAfter = true;
                 }
+                else if (options.DisplayMode == DisplayMode.InlineBlock && comp is Component asBlock && this.LayoutInlineBlockAsBlock(asBlock, full, options))
+                {
+                    //Laid out as a block, in the flow, so its table can split across pages
+                }
                 else if (options.DisplayMode == DisplayMode.InlineBlock)
                 {
                     positioned = this.BeginNewInlineBlockRegionForChild(options, comp, full);
@@ -1993,6 +1997,97 @@ namespace Scryber.PDF.Layout
             PDFLayoutRegion abs = last.BeginNewPositionedRegion(pos, page, comp, full, isfloating: false);
             
             return abs;
+        }
+
+        /// <summary>
+        /// An inline-block is laid out in a region of its own, which cannot run onto another page. One that holds a table
+        /// (or CSS table or grid) and is alone on its line is laid out as a block instead, in the flow, so the table can
+        /// split across pages like any other. Its width is unchanged: an inline-block holding a table is as wide as the
+        /// space, as it is not shrunk to its content. Returns true if the options were changed to a block.
+        /// </summary>
+        protected virtual bool LayoutInlineBlockAsBlock(Component comp, Style full, PDFPositionOptions options)
+        {
+            if (this.Context.IsMeasuring || full.Immutable || options.Width.HasValue || options.Height.HasValue)
+                return false;
+
+            //the engine for the component reads these same options from the full style, so it lays out a block -
+            //only if the style keeps the options it makes (a full style does), so nothing else is changed.
+            if (!ReferenceEquals(full.CreatePostionOptions(false), options))
+                return false;
+
+            if (!ContainsTableLayout(comp) || !IsAloneOnItsLine(comp))
+                return false;
+
+            options.DisplayMode = DisplayMode.Block;
+
+            PDFLayoutBlock last = this.Context.DocumentLayout.CurrentPage.LastOpenBlock();
+            if (null != last && last.CurrentRegion.HasOpenItem)
+                last.CurrentRegion.CloseCurrentItem();
+
+            if (this.Context.ShouldLogVerbose)
+                this.Context.TraceLog.Add(TraceLevel.Verbose, LOG_CATEGORY, DescribeComponent(comp) + " is an inline-block holding a table, alone on its line, so it is laid out as a block, and the table can split across pages");
+            return true;
+        }
+
+        /// <summary>
+        /// True if the component holds a table, CSS table or grid at any depth.
+        /// </summary>
+        private static bool ContainsTableLayout(IComponent component)
+        {
+            if (component is IContainerComponent container && container.HasContent)
+            {
+                foreach (IComponent child in container.Content)
+                {
+                    if (child is TableGrid)
+                        return true;
+                    if (child is Component c && !(child is TextLiteral))
+                    {
+                        DisplayMode display = c.GetAppliedStyle().GetValue(StyleKeys.PositionDisplayKey, DisplayMode.Block);
+                        if (display == DisplayMode.Table || display == DisplayMode.FlexGrid)
+                            return true;
+                    }
+                    if (ContainsTableLayout(child))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// True if nothing else is on the line with the component: the line it would go on is empty, and the next
+        /// sibling (past any whitespace) is not inline content that would join it.
+        /// </summary>
+        private bool IsAloneOnItsLine(Component comp)
+        {
+            PDFLayoutBlock last = this.Context.DocumentLayout.CurrentPage.LastOpenBlock();
+            if (null == last)
+                return false;
+            if (last.CurrentRegion.CurrentItem is PDFLayoutLine line && !line.IsClosed && line.Width > Unit.Zero)
+                return false;
+
+            if (comp.Parent is IContainerComponent parent && parent.HasContent)
+            {
+                bool after = false;
+                foreach (IComponent sibling in parent.Content)
+                {
+                    if (sibling == comp) { after = true; continue; }
+                    if (!after || sibling is Whitespace)
+                        continue;
+                    if (sibling is TextLiteral text)
+                    {
+                        if (string.IsNullOrWhiteSpace(text.Text))
+                            continue;
+                        return false;
+                    }
+                    if (sibling is Component next)
+                    {
+                        DisplayMode display = next.GetAppliedStyle().GetValue(StyleKeys.PositionDisplayKey, DisplayMode.Inline);
+                        return !(display == DisplayMode.Inline || display == DisplayMode.InlineBlock);
+                    }
+                    return true;
+                }
+            }
+            return true;
         }
 
         protected virtual PDFLayoutRegion BeginNewInlineBlockRegionForChild(PDFPositionOptions pos, IComponent comp, Style full)

@@ -203,6 +203,8 @@ On 9.11.0 against Chrome, before and after Phase 1:
 | Runaway pages | 16 | 0 | 0 | 0 |
 | Throws | 2 | 1 (TableSplit_77, Phase 3) | 1 (TableSplit_77) | 1 (TableSplit_77) |
 
+Inline-block tables (26 Nov): an inline-block holding a table (or CSS table or grid), alone on its line and with no set width or height, is laid out as a block, so the table splits (`LayoutEngineBase.LayoutInlineBlockAsBlock`; TableSplit_95, `InlineBlockTable_Tests`). Other inline-blocks are unchanged: knowing whether one is taller than the page would need a measuring pass first.
+
 After the rowspan move (26 Nov): 144 of 152 lose nothing, none throws, none runs away. Left: TableSplit_94 (absolute, by design), 95 (inline-block table), 98 (named page, set aside); TableSplit_76, 87, RowspanSplit_19, GridSplit_20 (column widths wrap the text differently), 64 (a float Chrome reads as one word).
 
 Before it: 140 of 152 lose nothing, none throws, none runs away. The 12 left: RowspanSplit_05, 06 (O4 for a later row), 08 (chained); TableSplit_94, 95, 98 (positioned, inline-block, smaller named page); and text Scryber lays out but wraps differently because of column widths (TableSplit_76, 87, RowspanSplit_19, GridSplit_20), the caption (89) and a float read as one word by Chrome (64).
