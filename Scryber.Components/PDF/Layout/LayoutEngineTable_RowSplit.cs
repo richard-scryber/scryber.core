@@ -69,6 +69,20 @@ namespace Scryber.PDF.Layout
         private RowSplitState _split;
 
         /// <summary>
+        /// The last piece of each row that was split, by row index - for the spanning cells of a rowspan group,
+        /// which run on from the last piece of the group's first row, alongside the group's other rows.
+        /// </summary>
+        private Dictionary<int, PDFLayoutBlock> _splitRowLastPieces;
+
+        /// <summary>
+        /// Returns the last piece of the row at the index, if it was split across pages, or null.
+        /// </summary>
+        private PDFLayoutBlock GetSplitRowLastPiece(int rowIndex)
+        {
+            return null != _splitRowLastPieces && _splitRowLastPieces.TryGetValue(rowIndex, out PDFLayoutBlock piece) ? piece : null;
+        }
+
+        /// <summary>
         /// Returns true if the row splits where it is when it does not fit (break-inside: auto), rather than moving
         /// whole to a fresh page first. A &lt;tr&gt; reads its own style; CSS tables and grids read their row div or items.
         /// </summary>
@@ -112,8 +126,8 @@ namespace Scryber.PDF.Layout
                 reason = "the table clips its content";
             else if (!this.CanSplitTable() && !(_didmovefulltable || IsFirstInItsPageOrColumn(tableblock)))
                 reason = "the table should not split"; //it moves whole first (once); after that its rows split
-            else if (IsRowSpannedFromPreviousRow(index) || GetRowspanGroupEnd(index) != index)
-                reason = "it is in a rowspan group"; //phase 4
+            else if (IsRowSpannedFromPreviousRow(index))
+                reason = "it is spanned by a cell in a row above"; //the first row of the group splits, with the spanning cell in it
 
             if (null != reason)
             {
@@ -242,6 +256,11 @@ namespace Scryber.PDF.Layout
             }
 
             this._tblRef.AllRows[rowindex].ExplicitHeight = split.PieceHeights[0];
+
+            if (null == _splitRowLastPieces)
+                _splitRowLastPieces = new Dictionary<int, PDFLayoutBlock>();
+            _splitRowLastPieces[rowindex] = split.Pieces[last];
+
             return lastHeight;
         }
 

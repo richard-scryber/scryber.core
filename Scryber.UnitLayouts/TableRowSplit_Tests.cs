@@ -93,9 +93,15 @@ namespace Scryber.UnitLayouts
             "GridSplit_20_GridItemsFromEach",
             "RowspanSplit_01_GroupFitsSpaceLeft",
             "RowspanSplit_02_GroupFitsFreshPage_MovesWhole",
+            "RowspanSplit_03_SpanCellTallerThanPage_NoRowLost",
+            "RowspanSplit_04_SpannedRowsShareTheExtraHeight",
             "RowspanSplit_09_GroupStartsNearPageBottom",
+            "RowspanSplit_10_RowspanWithColspan",
+            "RowspanSplit_11_GroupFirstInTable_HeaderRepeats",
+            "RowspanSplit_13_GroupRowsAuto",
             "RowspanSplit_14_GroupRowsAvoid_MovesWhole",
             "RowspanSplit_15_SpanCellWithImage",
+            "RowspanSplit_17_SpanCellVerticalAlignMiddle",
             "RowspanSplit_20_RowAboveGroupStays"
         };
 
@@ -128,6 +134,7 @@ namespace Scryber.UnitLayouts
             "TableSplit_74_NestedTableBesideTextCell",
             "TableSplit_75_NestedTableWithBorderCollapse",
             "TableSplit_78_NestedAutoRowInsideAvoidRow",
+            "TableSplit_79_NestedTableInRowspanCell",
             "TableSplit_83_BorderSeparateWithSpacing_Sliced",
             "TableSplit_100_SplitRowInsideDiv",
             "TableSplit_101_SplitRowInsideTwoDivs",
@@ -147,13 +154,15 @@ namespace Scryber.UnitLayouts
             "GridSplit_04_ThreeColumnsMiddleTall",
             "GridSplit_05_RightItemRunsLongest",
             "GridSplit_06_GridItemsAuto_SplitInPlace",
+            "GridSplit_08_ItemSpanningTwoRows_Tall",
             "GridSplit_09_ItemSpanningColumns_Tall",
             "GridSplit_11_RowGapKeptAcrossPieces",
             "GridSplit_12_AutoFillColumnsSameOnEveryPiece",
             "GridSplit_14_GridItemWithNestedTable",
             "GridSplit_15_GridItemWithInnerBlocksAvoid",
             "GridSplit_17_AlignItemsInSplitRow",
-            "RowspanSplit_13_GroupRowsAuto",
+            "GridSplit_19_NamedAreasTallArea",
+            "RowspanSplit_12_GroupLastInTable_FooterAfter",
             "RowspanSplit_18_GroupAfterSplitRow"
         };
 

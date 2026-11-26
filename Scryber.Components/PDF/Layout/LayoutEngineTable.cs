@@ -418,7 +418,9 @@ namespace Scryber.PDF.Layout
                     _rowOffset = 0;
                     Unit repeath = this.DoLayoutRepeatingRows(index);
 
-                    if(IsRowSpannedFromPreviousRow(index))
+                    //The rows of a rowspan group move with the group - unless its first row has split across pages,
+                    //and is no longer one block to move.
+                    if(IsRowSpannedFromPreviousRow(index) && null == GetSplitRowLastPiece(GetRowspanGroupStart(index - 1)))
                     {
                         // Handle rowspan groups when rows overflow
                         // If a row with rowspan > 1 overflows, ensure all affected rows move together
@@ -1316,13 +1318,26 @@ namespace Scryber.PDF.Layout
                     int rowspan = cref.RowSpan;
                     int lastSpanRow = Math.Min(r + rowspan - 1, rowcount - 1);
 
-                    Unit combinedHeight = Unit.Zero;
-                    for (int spanRow = r; spanRow <= lastSpanRow; spanRow++)
+                    //If the first row of the group split across pages, the spanning cell runs on from its block
+                    //in the last piece, alongside the other rows of the group.
+                    PDFLayoutBlock spanBlock = cref.Block;
+                    Unit combinedHeight = rowHeights[r];
+                    PDFLayoutBlock lastPiece = GetSplitRowLastPiece(r);
+                    if (null != lastPiece)
+                    {
+                        PDFLayoutBlock lastCell = LastBlockIn(lastPiece.Columns[c]);
+                        if (null == lastCell)
+                            continue;
+                        spanBlock = lastCell;
+                        combinedHeight = lastPiece.Height;
+                    }
+
+                    for (int spanRow = r + 1; spanRow <= lastSpanRow; spanRow++)
                         combinedHeight += rowHeights[spanRow];
 
-                    Rect bounds = cref.Block.TotalBounds;
+                    Rect bounds = spanBlock.TotalBounds;
                     bounds.Height = combinedHeight;
-                    cref.Block.TotalBounds = bounds;
+                    spanBlock.TotalBounds = bounds;
                 }
             }
         }

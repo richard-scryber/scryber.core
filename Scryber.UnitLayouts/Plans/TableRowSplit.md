@@ -203,7 +203,9 @@ On 9.11.0 against Chrome, before and after Phase 1:
 | Runaway pages | 16 | 0 | 0 | 0 |
 | Throws | 2 | 1 (TableSplit_77, Phase 3) | 1 (TableSplit_77) | 1 (TableSplit_77) |
 
-Of the 53 still losing content (all reported): 13 CSS tables, 17 grids, 13 rowspan groups and 9 nested tables (phase 4); TableSplit_94 (a table in an absolutely positioned block, which Scryber never lets overflow), 95 (an inline-block table, measured only) and 98 (a named page of a smaller size mid-row); and the known gaps below.
+After phase 4: 140 of 152 lose nothing, none throws, none runs away. The 12 left: RowspanSplit_05, 06 (O4 for a later row), 08 (chained); TableSplit_94, 95, 98 (positioned, inline-block, smaller named page); and text Scryber lays out but wraps differently because of column widths (TableSplit_76, 87, RowspanSplit_19, GridSplit_20), the caption (89) and a float read as one word by Chrome (64).
+
+Of the 53 still losing content after phase 3 (all reported): 13 CSS tables, 17 grids, 13 rowspan groups and 9 nested tables (phase 4); TableSplit_94 (a table in an absolutely positioned block, which Scryber never lets overflow), 95 (an inline-block table, measured only) and 98 (a named page of a smaller size mid-row); and the known gaps below.
 
 Seen along the way, for later phases:
 - ~~Avoid_02 puts one line more than Chrome on the page it moves to~~ Fixed in Phase 2: `PDFLayoutBlock.ResetAvailableHeight` now takes the padding off its columns, as `InitRegions` does.
@@ -256,12 +258,15 @@ Not split yet - kept together as before, and phase 4: rows with an explicit heig
 
 ### Phase 4: harder cases (2 to 3 days)
 
-- [ ] Rowspan groups taller than a page, rules O1 to O4 (`MovePreviousRows`, `GetRowspanGroupStart` and its TODO on chained groups, `LayoutEngineTable_RowSpanMarker`).
-- [ ] Slice images taller than a page across pieces (rule I).
-- [ ] `vertical-align: middle` and `bottom` in split cells, following Chrome.
-- [ ] Nested tables that split inside a split cell.
-- [ ] CSS grid and `display: table`, rules C1 and C2 (`LayoutEngineFlexGrid`, `LayoutEngineCSSTable`).
-- [ ] Write the tests in group G, the ones marked phase 4 (60, 79), and groups L, M and O.
+- [x] CSS grid and `display: table`, rules C1 and C2: both engines split rows (`RowAllowsSplitInPlace`: a table-row div's own `break-inside`, or every grid item set to `auto`).
+- [x] Clipping in split cells: the clip checks pass over a cell in a splitting row unless the content is in a fixed-height block inside it, which the cell still clips as before (`LayoutEngineBase.FindClippedOrVisibleBlock`, shared by the text and base engines, and `GetClippingBlock`).
+- [x] Nested tables that split inside a split cell, at two levels (and three, mechanically): the inner table's overflow travels up to the outer row piece. When a block the table is in should move whole, the row's hook steps aside. Table-row columns are cells, not flowing columns (`IsFirstInItsPageOrColumn`, `HasAvoidAncestorThatWouldMove`); a row is first in its table if only repeated header rows are above it.
+- [x] Rowspan groups, rules O1 to O3 and O4 for the first row: the group's first row splits like any other, the spanning cell carries on across its pieces, and runs on from the last piece alongside the group's other rows (`AdjustRowspanCellHeights`). The group's rows are not moved as a group once its first row has split. Scryber still puts the spanning cell's height in the first row; Chrome shares it among the spanned rows, so row B can be a page later than Chrome's.
+- [ ] O4 for a later row of a group (RowspanSplit_05, 06): a tall cell in a row spanned from above is kept together (clipped, reported). The spanning cell would need parts in that row's pieces.
+- [ ] Chained rowspans (RowspanSplit_08), kept together as before.
+- [ ] Slice images taller than a page across pieces (rule I). Clipped and reported for now.
+- [x] `vertical-align: middle` in a split cell (TableSplit_60) matches Chrome; RowspanSplit_17 too.
+- [x] Tests: `TableRowSplit_Tests` lists now 82 exact and 52 nothing-lost cases, across tables, CSS tables, grids, nested tables and rowspans.
 
 ### Phase 5: release
 
