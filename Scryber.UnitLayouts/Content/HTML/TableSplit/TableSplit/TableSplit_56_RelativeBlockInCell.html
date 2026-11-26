@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_56_RelativeBlockInCell</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td>Text 1<br/>Text 2<br/>Text 3<br/>Text 4<br/>Text 5<br/>Text 6<br/>Text 7<br/>Text 8<br/>Text 9<br/>Text 10<br/>Text 11<br/>Text 12<br/>Text 13<br/>Text 14<br/>Text 15<br/>Text 16<br/>Text 17<br/>Text 18<br/>Text 19<br/>Text 20<br/>Text 21<br/>Text 22<br/>Text 23<br/>Text 24<br/>Text 25<br/>Text 26<br/>Text 27<br/>Text 28<br/>Text 29<br/>Text 30<div class="box" style="position: relative; left: 20pt;">Moved 1<br/>Moved 2<br/>Moved 3<br/>Moved 4<br/>Moved 5<br/>Moved 6<br/>Moved 7<br/>Moved 8<br/>Moved 9<br/>Moved 10<br/>Moved 11<br/>Moved 12<br/>Moved 13<br/>Moved 14<br/>Moved 15<br/>Moved 16<br/>Moved 17<br/>Moved 18<br/>Moved 19<br/>Moved 20<br/>Moved 21<br/>Moved 22<br/>Moved 23<br/>Moved 24<br/>Moved 25<br/>Moved 26<br/>Moved 27<br/>Moved 28<br/>Moved 29<br/>Moved 30<br/>Moved 31<br/>Moved 32<br/>Moved 33<br/>Moved 34<br/>Moved 35<br/>Moved 36<br/>Moved 37<br/>Moved 38<br/>Moved 39<br/>Moved 40</div></td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

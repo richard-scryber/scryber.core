@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>CSSTableSplit_15_CellDivLargeFont</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20</div><div class="t"><div class="r"><div class="c" style="font-size: 36pt; line-height: 42pt;">Big 1<br/>Big 2<br/>Big 3<br/>Big 4<br/>Big 5<br/>Big 6<br/>Big 7<br/>Big 8<br/>Big 9<br/>Big 10<br/>Big 11<br/>Big 12<br/>Big 13<br/>Big 14<br/>Big 15<br/>Big 16<br/>Big 17<br/>Big 18<br/>Big 19<br/>Big 20<br/>Big 21<br/>Big 22<br/>Big 23<br/>Big 24<br/>Big 25<br/>Big 26<br/>Big 27<br/>Big 28<br/>Big 29<br/>Big 30</div><div class="c">b</div><div class="c">c</div></div><div class="r"><div class="c">Row after</div><div class="c">x</div><div class="c">y</div></div></div><div class="after">After the table</div>
+</body>
+</html>

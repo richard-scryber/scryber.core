@@ -1,0 +1,6 @@
+/* Given to Chrome only, ahead of each case's own styles, so that Chrome starts from Scryber's
+   defaults: border-box sizing, and table rows, CSS-table rows and grid items kept together
+   (break-inside: avoid) unless the case sets break-inside: auto. */
+*, *::before, *::after { box-sizing: border-box; }
+tr, .r { break-inside: avoid; }
+.g > * { break-inside: avoid; }

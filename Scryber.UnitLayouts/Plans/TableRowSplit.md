@@ -2,7 +2,7 @@
 
 - **Branch:** `feature/table-row-split`, from master at 9.11.0 (01f67102)
 - **Owner:** Scryber Core Engine session
-- **Status:** plan agreed 26 Nov 2026. Only `break-inside: initial` is fixed so far (f4aecf13).
+- **Status:** Phase 0 done 26 Nov 2026. `break-inside: initial` is fixed (f4aecf13). The design choice for Phase 3 (re-enterable pages) needs a go-ahead.
 - **Tests:**
   - `Scryber.UnitLayouts/TableSplit_Tests.cs`
   - `Scryber.UnitLayouts/AvoidBreak_Tests.cs`
@@ -21,7 +21,9 @@ These bugs were all checked on 9.11.0 against Chrome's print output (headless, `
 5. **A grid item taller than a page loses content (g1).** It moves to the next page and is clipped: 31 of 90 lines are lost, with no warning.
 6. **An overflowing rowspan loses a whole row (rs1).** A rowspan cell taller than a page leaves a blank page, is clipped, and the row it spans (B1, B2) disappears completely. A tall cell in the second row of a rowspan group (rs3) is clipped.
 7. **An image taller than a page in a cell is clipped (q4a).** Chrome slices it across two pages.
-8. **The row above moves too (r3, r3d, r3g).** When a row moves to the next page and little room is left under the rows above, the whole table moves with it; in r3d that was all three rows above. With more room (r3f), only the row moves. It isn't the rowspan code (`MovePreviousRows` only runs for rowspans), so the cause is still to find.
+8. ~~**The row above moves too.**~~ **Not a bug** (Phase 0). In r3 and r3d, the first row really doesn't fit on page 1 in Scryber, because Scryber doesn't collapse the fillers' paragraph margins: Filler 30 ends 3pt above the bottom margin. So the whole table starts on page 2 (`Started table ... in a new Page`, with the original grid excluded). With more room (r3f), only the tall row moves. Rule P already holds; TableSplit_06 guards it.
+9. **An `auto` row loses its end (TableSplit_20 to 25).** A row set to `break-inside: auto` stays on page 1, is cut at the page bottom and continues on page 2 as empty space; 24 of 40 lines vanish.
+10. **Two cases throw.** TableSplit_77 (nested table with images in a tall row) gives `PDFLayoutException: ... the current item in this container has not been closed`, and TableSplit_95 (a tall table in an inline-block) gives a `NullReferenceException`.
 
 ## The rules (agreed with Richard, 26 Nov)
 
@@ -113,27 +115,70 @@ This follows Richard's model: lay out cell 1 across the pages it needs, go back 
 
 The pieces are made by flowing the cells, not by laying each cell out at full height and cutting it at the page edge afterwards. Flowing keeps the normal break handling inside cells working, so images, avoid blocks, nested tables and lines are never sliced through.
 
-## Risks to settle before building (Phase 0)
+## What Phase 0 found about the engine (verified in the code)
 
-- **Content that depends on the page.** Cell 2 is laid out on page 1 while the document already has a page 2. Page numbers, counters, links, outline entries and artefacts all have to use the piece's page, not `DocumentLayout.CurrentPage`. This needs finding out how each of them reads the current page.
-- **Page closing.** Check that nothing finishes a page when the next one is created. Look at headers and footers, `page-count` and the page's final size.
+Going back to an earlier page is not possible in the engine as it stands:
+
+- **Only one page is current, and it only moves forward.** `PDFLayoutDocument.CurrentPage` has a protected setter and is only changed by `BeginNewPage`. Almost every layout engine finds where to add content with `DocumentLayout.CurrentPage.LastOpenBlock()` (LayoutEngineBase about 11 times, and Text, Table, List, FlexBox, Panel, Input, FlexGrid).
+- **Moving to a new page closes the old one.** `LayoutEnginePage.MoveToNextPage` closes every open region and block on the page, adds their sizes to their parents, and calls `lastpage.Close()`. Closing a block shrinks it to its content and fixes its height. `PDFLayoutPage.BeginNewBlock` throws on a closed page, and `LastOpenBlock` returns null.
+- **Overflow always creates a page after the last one.** A cell on page 1 that overflowed would create page 4, not move into the existing piece on page 2.
+- **Links and form fields are registered on the current page** (`Link.cs` about lines 281 to 419, `LayoutEngineInput`, `IconAttachment`). A link laid out on page 1 while page 3 is current would be written to neither page, so it would be lost. Named destinations, outlines and page numbers are fine, because their pages are worked out from where the content finally sits. A `<page-number>` is first measured with the current page's number, then corrected.
+- **Counters** belong to the component tree, not the page, so laying the cells out one by one keeps them in order.
+
+### Design options for Phase 3
+
+**A. Re-enterable pages (recommended).** This is Richard's model, built properly. The engine gets a small new capability: make an earlier page current again, reopen the page, table, row and cell blocks on the path to the row's piece, lay out, then close them and return to the latest page. In split mode, the table engine sends a cell's overflow into the next existing piece instead of making a new page.
+- Everything inside a cell (lines, images, avoid blocks, nested tables, lists, flex, floats) then breaks with the engine's own logic, unchanged.
+- Links, form fields and page numbers are right automatically, because `CurrentPage` really is the page being laid out.
+- It's general: footnotes, column balancing and floats that span pages could use the same capability later.
+- Cost: it touches the core assumption that closed pages stay closed. It goes in as its own step (3a) with its own tests, before the table uses it.
+
+**B. Lay the row out tall, then slice it.** Lay each cell out in one region with no height limit, then move the lines and items past each page edge into continuation pieces.
+- Its risk is confined to the table engine.
+- Cost: it reimplements breaking (lines, avoid blocks, nested tables, lists, flex, floats) in a second place, which will drift from the real one. Links would have to be moved between pages by hand, and blocks that cross a page edge would need splitting recursively.
+
+A is the better engine. B is a patch that would have to be rewritten each time breaking changes.
+
+### Other constraints to keep in mind
+
 - **Measuring passes.** A row never splits while `Context.IsMeasuring` is set: shrink-to-fit, flex content measuring and inline-block tables.
-- **Other engines.** `LayoutEngineCSSTable` and `LayoutEngineFlexGrid` both inherit from `LayoutEngineTable`, so CSS `display: table` and CSS grid get this behaviour as well. They need tests of their own.
+- **Other engines.** `LayoutEngineCSSTable` and `LayoutEngineFlexGrid` inherit from `LayoutEngineTable`, so CSS tables and grid get the same behaviour.
 - **Columns.** In a multi-column region, the "next page" may be the next column.
-- **Speed.** A row is laid out twice only when it doesn't fit. Rows that fit take the existing path unchanged.
+- **Final table sizing.** Only the last grid's height is added to the table's parent (`LayoutEngineTable` about line 1510), and `RowReference.Block` holds one block per row. A split row has one block per piece.
+- **Speed.** A row is laid out twice only when it doesn't fit.
+- **Seen in passing:** `CloseCurrentBlockAndStartNewInRegion` takes `margins.Top + margins.Right` off the height where it means `Top + Bottom`.
+
+## Baseline: Scryber 9.11.0 against Chrome
+
+The cases and the Chrome references are in the repo:
+- Cases: `Content/HTML/TableSplit/<group>/<name>.html`, with a `.json` model for the bound ones.
+- References: `Content/HTML/TableSplit/Chrome/<name>.json`, holding every line of text with its page and position.
+- Scripts: `Plans/chrome/make_cases.py` writes the cases, and `Plans/chrome/print_chrome.py` prints the references. Chrome is given `chrome-defaults.css` (Scryber's defaults: border-box, rows set to avoid).
+
+The 162 cases include 148 with a Chrome reference. On 9.11.0:
+
+| Result | Cases |
+|---|---|
+| Nothing lost | 37 |
+| Content lost (a numbered line or word in Chrome is missing) | 94 |
+| Runaway: 3 or more blank pages (every tall CSS-table case, and the avoid blocks) | 15 |
+| Throws an exception (TableSplit_77, TableSplit_95) | 2 |
+
+CSSTableSplit_10 produced 94 pages, and CSSTableSplit_13 produced 65.
 
 ## Checklist
 
 ### Phase 0: groundwork
 
-- [ ] Build Chrome reference PDFs for every test below. Put the generator script in the repo (`Scryber.UnitLayouts/Plans/chrome/`) so the references can be rebuilt.
-- [ ] Find out how page numbers, counters, links and artefacts get their page (risk 1), and write down the answer here.
-- [ ] Confirm that pages stay open (risk 2).
+- [x] Build the Chrome references for every test, with the generator and print scripts in `Plans/chrome/` (162 cases, 148 references).
+- [x] Find out how page numbers, counters, links and artefacts get their page (see "What Phase 0 found").
+- [x] Check whether pages stay open. They don't; see "What Phase 0 found".
+- [x] Baseline 9.11.0 against Chrome (see the table above).
 - [x] Decide the open questions (26 Nov, see Decisions).
 - [x] Check images, `display: table-cell`, grid and rowspan in Chrome (the table above).
 - [x] `break-inside: initial` now reads as `auto` (f4aecf13).
 - [x] Confirm C1/C2 for CSS tables and grid (26 Nov: yes, as Scryber does today).
-- [ ] Find why the rows above move with a row (bug 8, r3, r3d, r3g).
+- [x] Find why the rows above move with a row: not a bug, the first row doesn't fit (bug 8).
 
 ### Phase 1: never silent (small)
 
@@ -148,13 +193,16 @@ The pieces are made by flowing the cells, not by laying each cell out at full he
 - [ ] `LayoutEngineBase.MoveToNextRegion`, where `OverflowSplit.Never` moves the block (about line 2915): move once, and if the block is already at the top of a fresh region, split it.
 - [ ] Table: `CanSplitTable` / `MoveFullTableToNextRegion` get the same move-once rule.
 - [ ] Repeat the Tidewell repros c2c, c2e and c2f, and compare them with Chrome.
-- [ ] Rule P: a moved row no longer takes the rows above it (bug 8).
 - [ ] Write tests Avoid_01 to Avoid_08.
 
-### Phase 3: splitting rows (3 to 5 days)
+### Phase 3: splitting rows (6 to 9 days, with option A)
+
+- [ ] **3a. Re-enterable pages:** make an earlier page current, reopen its blocks on the row's path, lay out, and close again and return. Give it unit tests of its own, outside tables.
+- [ ] **3b.** Link and form-field registration works on a re-entered page (TableSplit_63).
 
 - [ ] The table engine reads the row's `OverflowSplit` (R and A rules).
 - [ ] Add split mode to `DoLayoutTableRow`: discard the first layout, create P0, and keep the list of pieces.
+- [ ] Fix the two exceptions (TableSplit_77, TableSplit_95).
 - [ ] Add the hook that lets a cell that overflows ask the table engine for its next piece.
 - [ ] Go back to P0 for each following cell by switching the row and region pointers.
 - [ ] Final heights: fixed pieces, the last piece sized to the tallest cell, empty cell parts filled in.

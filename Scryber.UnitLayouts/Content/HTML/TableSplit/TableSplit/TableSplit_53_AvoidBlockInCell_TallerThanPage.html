@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_53_AvoidBlockInCell_TallerThanPage</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td>Text 1<br/>Text 2<br/>Text 3<br/>Text 4<br/>Text 5<br/>Text 6<br/>Text 7<br/>Text 8<br/>Text 9<br/>Text 10<div class="box" style="break-inside: avoid;">Keep 1<br/>Keep 2<br/>Keep 3<br/>Keep 4<br/>Keep 5<br/>Keep 6<br/>Keep 7<br/>Keep 8<br/>Keep 9<br/>Keep 10<br/>Keep 11<br/>Keep 12<br/>Keep 13<br/>Keep 14<br/>Keep 15<br/>Keep 16<br/>Keep 17<br/>Keep 18<br/>Keep 19<br/>Keep 20<br/>Keep 21<br/>Keep 22<br/>Keep 23<br/>Keep 24<br/>Keep 25<br/>Keep 26<br/>Keep 27<br/>Keep 28<br/>Keep 29<br/>Keep 30<br/>Keep 31<br/>Keep 32<br/>Keep 33<br/>Keep 34<br/>Keep 35<br/>Keep 36<br/>Keep 37<br/>Keep 38<br/>Keep 39<br/>Keep 40<br/>Keep 41<br/>Keep 42<br/>Keep 43<br/>Keep 44<br/>Keep 45<br/>Keep 46<br/>Keep 47<br/>Keep 48<br/>Keep 49<br/>Keep 50<br/>Keep 51<br/>Keep 52<br/>Keep 53<br/>Keep 54<br/>Keep 55<br/>Keep 56<br/>Keep 57<br/>Keep 58<br/>Keep 59<br/>Keep 60<br/>Keep 61<br/>Keep 62<br/>Keep 63<br/>Keep 64<br/>Keep 65<br/>Keep 66<br/>Keep 67<br/>Keep 68<br/>Keep 69<br/>Keep 70<br/>Keep 71<br/>Keep 72<br/>Keep 73<br/>Keep 74<br/>Keep 75<br/>Keep 76<br/>Keep 77<br/>Keep 78<br/>Keep 79<br/>Keep 80</div>More 1<br/>More 2<br/>More 3<br/>More 4<br/>More 5</td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

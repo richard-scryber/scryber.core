@@ -1,0 +1,19 @@
+{
+ "groups": [
+  {
+   "span": "Span 1 1<br/>Span 1 2<br/>Span 1 3",
+   "a": "A1",
+   "b": "B1"
+  },
+  {
+   "span": "Span 2 1<br/>Span 2 2<br/>Span 2 3<br/>Span 2 4<br/>Span 2 5<br/>Span 2 6<br/>Span 2 7<br/>Span 2 8<br/>Span 2 9<br/>Span 2 10<br/>Span 2 11<br/>Span 2 12<br/>Span 2 13<br/>Span 2 14<br/>Span 2 15<br/>Span 2 16<br/>Span 2 17<br/>Span 2 18<br/>Span 2 19<br/>Span 2 20<br/>Span 2 21<br/>Span 2 22<br/>Span 2 23<br/>Span 2 24<br/>Span 2 25<br/>Span 2 26<br/>Span 2 27<br/>Span 2 28<br/>Span 2 29<br/>Span 2 30<br/>Span 2 31<br/>Span 2 32<br/>Span 2 33<br/>Span 2 34<br/>Span 2 35<br/>Span 2 36<br/>Span 2 37<br/>Span 2 38<br/>Span 2 39<br/>Span 2 40<br/>Span 2 41<br/>Span 2 42<br/>Span 2 43<br/>Span 2 44<br/>Span 2 45<br/>Span 2 46<br/>Span 2 47<br/>Span 2 48<br/>Span 2 49<br/>Span 2 50<br/>Span 2 51<br/>Span 2 52<br/>Span 2 53<br/>Span 2 54<br/>Span 2 55<br/>Span 2 56<br/>Span 2 57<br/>Span 2 58<br/>Span 2 59<br/>Span 2 60<br/>Span 2 61<br/>Span 2 62<br/>Span 2 63<br/>Span 2 64<br/>Span 2 65<br/>Span 2 66<br/>Span 2 67<br/>Span 2 68<br/>Span 2 69<br/>Span 2 70<br/>Span 2 71<br/>Span 2 72<br/>Span 2 73<br/>Span 2 74<br/>Span 2 75<br/>Span 2 76<br/>Span 2 77<br/>Span 2 78<br/>Span 2 79<br/>Span 2 80<br/>Span 2 81<br/>Span 2 82<br/>Span 2 83<br/>Span 2 84<br/>Span 2 85<br/>Span 2 86<br/>Span 2 87<br/>Span 2 88<br/>Span 2 89<br/>Span 2 90",
+   "a": "A2",
+   "b": "B2"
+  },
+  {
+   "span": "Span 3 1<br/>Span 3 2<br/>Span 3 3",
+   "a": "A3",
+   "b": "B3"
+  }
+ ]
+}

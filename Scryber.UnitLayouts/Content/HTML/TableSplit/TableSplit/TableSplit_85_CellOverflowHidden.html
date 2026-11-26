@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_85_CellOverflowHidden</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20<br/>Intro 21<br/>Intro 22<br/>Intro 23<br/>Intro 24<br/>Intro 25<br/>Intro 26<br/>Intro 27<br/>Intro 28<br/>Intro 29<br/>Intro 30</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td style="overflow: hidden; height: 200pt;">Hidden 1<br/>Hidden 2<br/>Hidden 3<br/>Hidden 4<br/>Hidden 5<br/>Hidden 6<br/>Hidden 7<br/>Hidden 8<br/>Hidden 9<br/>Hidden 10<br/>Hidden 11<br/>Hidden 12<br/>Hidden 13<br/>Hidden 14<br/>Hidden 15<br/>Hidden 16<br/>Hidden 17<br/>Hidden 18<br/>Hidden 19<br/>Hidden 20<br/>Hidden 21<br/>Hidden 22<br/>Hidden 23<br/>Hidden 24<br/>Hidden 25<br/>Hidden 26<br/>Hidden 27<br/>Hidden 28<br/>Hidden 29<br/>Hidden 30<br/>Hidden 31<br/>Hidden 32<br/>Hidden 33<br/>Hidden 34<br/>Hidden 35<br/>Hidden 36<br/>Hidden 37<br/>Hidden 38<br/>Hidden 39<br/>Hidden 40</td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

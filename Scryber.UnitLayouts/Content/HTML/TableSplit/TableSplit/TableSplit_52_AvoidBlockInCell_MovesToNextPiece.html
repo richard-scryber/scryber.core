@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_52_AvoidBlockInCell_MovesToNextPiece</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td>Text 1<br/>Text 2<br/>Text 3<br/>Text 4<br/>Text 5<br/>Text 6<br/>Text 7<br/>Text 8<br/>Text 9<br/>Text 10<br/>Text 11<br/>Text 12<br/>Text 13<br/>Text 14<br/>Text 15<br/>Text 16<br/>Text 17<br/>Text 18<br/>Text 19<br/>Text 20<br/>Text 21<br/>Text 22<br/>Text 23<br/>Text 24<br/>Text 25<br/>Text 26<br/>Text 27<br/>Text 28<br/>Text 29<br/>Text 30<br/>Text 31<br/>Text 32<br/>Text 33<br/>Text 34<br/>Text 35<br/>Text 36<br/>Text 37<br/>Text 38<br/>Text 39<br/>Text 40<br/>Text 41<br/>Text 42<br/>Text 43<br/>Text 44<br/>Text 45<br/>Text 46<br/>Text 47<br/>Text 48<br/>Text 49<br/>Text 50<br/>Text 51<br/>Text 52<br/>Text 53<br/>Text 54<br/>Text 55<br/>Text 56<br/>Text 57<br/>Text 58<br/>Text 59<br/>Text 60<div class="box" style="break-inside: avoid;">Keep 1<br/>Keep 2<br/>Keep 3<br/>Keep 4<br/>Keep 5<br/>Keep 6<br/>Keep 7<br/>Keep 8<br/>Keep 9<br/>Keep 10</div>More 1<br/>More 2<br/>More 3<br/>More 4<br/>More 5</td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

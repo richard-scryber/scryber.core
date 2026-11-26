@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>RowspanSplit_08_ChainedRowspans</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; margin: 0; padding: 0; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td rowspan="2">First span 1<br/>First span 2<br/>First span 3<br/>First span 4<br/>First span 5<br/>First span 6<br/>First span 7<br/>First span 8<br/>First span 9<br/>First span 10<br/>First span 11<br/>First span 12<br/>First span 13<br/>First span 14<br/>First span 15<br/>First span 16<br/>First span 17<br/>First span 18<br/>First span 19<br/>First span 20<br/>First span 21<br/>First span 22<br/>First span 23<br/>First span 24<br/>First span 25<br/>First span 26<br/>First span 27<br/>First span 28<br/>First span 29<br/>First span 30</td><td>A1</td><td>A2</td></tr><tr><td rowspan="2">Second span 1<br/>Second span 2<br/>Second span 3<br/>Second span 4<br/>Second span 5<br/>Second span 6<br/>Second span 7<br/>Second span 8<br/>Second span 9<br/>Second span 10<br/>Second span 11<br/>Second span 12<br/>Second span 13<br/>Second span 14<br/>Second span 15<br/>Second span 16<br/>Second span 17<br/>Second span 18<br/>Second span 19<br/>Second span 20<br/>Second span 21<br/>Second span 22<br/>Second span 23<br/>Second span 24<br/>Second span 25<br/>Second span 26<br/>Second span 27<br/>Second span 28<br/>Second span 29<br/>Second span 30<br/>Second span 31<br/>Second span 32<br/>Second span 33<br/>Second span 34<br/>Second span 35<br/>Second span 36<br/>Second span 37<br/>Second span 38<br/>Second span 39<br/>Second span 40<br/>Second span 41<br/>Second span 42<br/>Second span 43<br/>Second span 44<br/>Second span 45<br/>Second span 46<br/>Second span 47<br/>Second span 48<br/>Second span 49<br/>Second span 50<br/>Second span 51<br/>Second span 52<br/>Second span 53<br/>Second span 54<br/>Second span 55<br/>Second span 56<br/>Second span 57<br/>Second span 58<br/>Second span 59<br/>Second span 60<br/>Second span 61<br/>Second span 62<br/>Second span 63<br/>Second span 64<br/>Second span 65<br/>Second span 66<br/>Second span 67<br/>Second span 68<br/>Second span 69<br/>Second span 70<br/>Second span 71<br/>Second span 72<br/>Second span 73<br/>Second span 74<br/>Second span 75<br/>Second span 76<br/>Second span 77<br/>Second span 78<br/>Second span 79<br/>Second span 80</td><td>B2</td></tr><tr><td>C1</td><td>C2</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

@@ -1,0 +1,1136 @@
+[
+ {
+  "name": "TableSplit_01_RowFitsSpaceLeft",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_02_RowFitsFreshPage_MovesWhole",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_03_MovedRow_HeaderRepeats",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_04_ManySmallRows_Paginate",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_05_TableAvoid_FitsFreshPage_MovesWhole",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_06_MovedRow_RowsAboveStay",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_07_RowJustFitsExactly",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "The exact boundary depends on line metrics; compare the page of the row, not its position",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_08_RowOnePointTooTall_Moves",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_09_FooterRowsStillAtEnd",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_10_OneCellTallerThanPage_MovesOnceThenSplits",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_11_ThreeColumns_MiddleTall",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_12_ThreeColumns_RightRunsLongest",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_13_TwoTallCells_LastPieceIsTallest",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_14_RowSpansThreePages",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_15_TallRowAtTopOfPage_SplitsInPlace",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_16_NextRowStartsAfterLastPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_17_HeaderRepeatsAboveEveryPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_18_FooterAfterLastPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_19_FirstRowTall_HeaderNotLeftAlone",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_20_AutoRow_SplitsInPlace",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_21_AutoRow_TooLittleRoom_Moves",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_22_AutoRow_PageBreakInsideAlias",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_23_AutoRow_FitsSpaceLeft_Unchanged",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_24_AutoRow_FromClass",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_25_AutoRow_BoundExpression",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "Bound value: Chrome gets the same row with break-inside: auto set directly (print_chrome.sh substitutes the model)",
+  "bound": true
+ },
+ {
+  "name": "TableSplit_26_AutoOnTable_RowsStillAvoid",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_27_AvoidOnTable_AutoRows",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_28_AutoRow_MinimumIsFirstLineOfEachCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_29_MixedAutoAndAvoidRows",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_30_ImageInCell_NotSliced",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_31_ImageTallerThanPage_InCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_32_SvgInCell_NotSliced",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_33_TextImageText_OrderKept",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_34_InlineImageInLine_LineMovesWhole",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_35_ImageCellBesideTextCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_36_CellBackgroundImage_EachPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_37_ImageWithCaptionBlock",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_38_DataUrlImagesInRows",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "Bound rows: Chrome gets the expanded rows (print_chrome.sh expands the model)",
+  "bound": true
+ },
+ {
+  "name": "TableSplit_39_ChartSvgInTallRow",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_40_LargeFont36pt_BreaksBetweenLines",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_41_LineTallerThanSpaceLeft_GoesToNextPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_42_MixedFontSizesInOneCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_43_LargeLineHeight",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_44_HeadingInCell_WithMargins",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_45_LargeFontInOneCellSmallInOthers",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_46_LineTallerThanAWholePage",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "A single line taller than a page: Scryber clips it with a warning (rule N); Chrome overflows the page",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_47_LargeFontHeaderRows",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_48_CustomFontInSplitCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_49_LetterSpacingAndWordSpacing",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_50_DivsWithMarginsPaddingBorders",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_51_BlockSplitsInsideItsText",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_52_AvoidBlockInCell_MovesToNextPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_53_AvoidBlockInCell_TallerThanPage",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_54_OrderedListInCell_NumbersContinue",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_55_FlexContainerInCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_56_RelativeBlockInCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_57_PageBreakBeforeInsideCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_58_CellPadding_TopFirstBottomLast",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_59_CellBackgroundColour_EachPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_60_VerticalAlignMiddle_SplitCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_61_PageNumberInSplitCell",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "<page-number> is a Scryber element; the expected page is asserted directly",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_62_CounterInSplitCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_63_LinkInSplitCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "Chrome gives the text position; the link annotation's page is asserted directly",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_64_FloatInCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_70_NestedTableFitsPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_71_NestedTableAcrossPieces",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_72_NestedTallRowInsideTallRow",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_73_NestedRowsAvoid_MoveWithinPieces",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_74_NestedTableBesideTextCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_75_NestedTableWithBorderCollapse",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_76_ThreeLevelsDeep",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_77_NestedTableWithImages",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_78_NestedAutoRowInsideAvoidRow",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_79_NestedTableInRowspanCell",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_80_ColspanTallRow",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_83_BorderSeparateWithSpacing_Sliced",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_84_ExplicitRowHeightTallerThanPage",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "An explicit row height: Scryber clips with a warning (rule N); in Chrome a row height is a minimum",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_85_CellOverflowHidden",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "Overflow hidden on a cell: Scryber clips with a warning (rule N)",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_86_EmptyAndHiddenCells",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_87_EachBoundRows_OneTall",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "Bound rows: Chrome gets the expanded rows (print_chrome.sh expands the model)",
+  "bound": true
+ },
+ {
+  "name": "TableSplit_88_ColumnWidthsSameOnEveryPiece",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_89_CaptionOnSplitTable",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_92_TableInMultiColumn",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_93_TableInFixedHeightContainer",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "A fixed-height container: Scryber doesn't split and clips with a warning (rule N)",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_94_TableInAbsoluteBlock",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "Chrome splits absolute content across pages; Scryber keeps it on its page",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_95_InlineBlockTable_MeasuringNeverSplits",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_96_TableInHeaderOrFooter",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "Scryber page headers repeat on every page; Chrome has no equivalent",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_97_ContinuationHeaderWithSplitRow",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "<continuation-header> is a Scryber element",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_98_NamedPageChangeMidRow",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_99_LandscapePageSplit",
+  "group": "TableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_N1_ClippedRow_WarnsInTraceLog",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "Trace log only",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_N2_ClippedCell_Warns",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "Trace log only",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_N3_TruncatedBlock_Warns",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "Trace log only",
+  "bound": false
+ },
+ {
+  "name": "TableSplit_N4_NoWarningWhenNothingClipped",
+  "group": "TableSplit",
+  "chrome": false,
+  "why": "Trace log only",
+  "bound": false
+ },
+ {
+  "name": "Avoid_01_AvoidBlockFits_MovesWhole",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_02_AvoidBlockTallerThanPage_MovesOnceThenSplits",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_03_AvoidBlockAtTopOfPage_SplitsInPlace",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_04_NestedAvoidBlocks",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_05_AvoidTableTallerThanPage",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_06_AvoidInMultiColumn",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_07_AvoidAfterPageBreakBefore",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "Avoid_08_AvoidBoundRepeat_NoRunaway",
+  "group": "Avoid",
+  "chrome": true,
+  "why": "Bound blocks: Chrome gets the expanded blocks (print_chrome.sh expands the model)",
+  "bound": true
+ },
+ {
+  "name": "CSSTableSplit_01_RowFitsSpaceLeft",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_02_RowFitsFreshPage_MovesWhole",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_03_TallCell_MovesOnceThenSplits",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_04_ThreeCellsMiddleTall",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_05_RightCellRunsLongest",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_06_AutoRow_SplitsInPlace",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_07_AvoidOnTableDiv",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_08_LoneCellDivs_NoTableAround_StillStack",
+  "group": "CSSTableSplit",
+  "chrome": false,
+  "why": "Decided 26 Nov: Scryber keeps stacking these; Chrome puts them in an anonymous table",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_09_CellDivsWithoutRowDiv",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_10_HeaderGroupDivRepeats",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_11_FooterGroupDivAtEnd",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_12_CellDivWithImage",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_13_CellDivWithInnerBlocks",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_14_CellDivWithNestedTable",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_15_CellDivLargeFont",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_16_CellDivBordersAndBackground",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_17_BorderCollapseOnTableDiv",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_18_PageNumberInCellDiv",
+  "group": "CSSTableSplit",
+  "chrome": false,
+  "why": "<page-number> is a Scryber element; the expected page is asserted directly",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_19_CellDivInsideFlex",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "CSSTableSplit_20_MixedTableAndCellDivs",
+  "group": "CSSTableSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_01_GridRowFitsSpaceLeft",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_02_GridRowFitsFreshPage_MovesWhole",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_03_GridItemTallerThanPage_MovesOnceThenSplits",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_04_ThreeColumnsMiddleTall",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_05_RightItemRunsLongest",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_06_GridItemsAuto_SplitInPlace",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_07_OneItemAvoid_RowKeptTogether",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_08_ItemSpanningTwoRows_Tall",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_09_ItemSpanningColumns_Tall",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_10_ExplicitRowTracks",
+  "group": "GridSplit",
+  "chrome": false,
+  "why": "Fixed row tracks: Scryber clips with a warning (rule N); Chrome overflows the track",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_11_RowGapKeptAcrossPieces",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_12_AutoFillColumnsSameOnEveryPiece",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_13_GridItemWithImage",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_14_GridItemWithNestedTable",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_15_GridItemWithInnerBlocksAvoid",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_16_GridItemLargeFont",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_17_AlignItemsInSplitRow",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_18_GridInsideTableCell_Tall",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_19_NamedAreasTallArea",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "GridSplit_20_GridItemsFromEach",
+  "group": "GridSplit",
+  "chrome": true,
+  "why": "Bound items: Chrome gets the expanded items (print_chrome.sh expands the model)",
+  "bound": true
+ },
+ {
+  "name": "RowspanSplit_01_GroupFitsSpaceLeft",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_02_GroupFitsFreshPage_MovesWhole",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_03_SpanCellTallerThanPage_NoRowLost",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_04_SpannedRowsShareTheExtraHeight",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_05_TallCellInSecondRowOfGroup",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_06_Rowspan3_MiddleRowTall",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_07_GroupSpansThreePages",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_08_ChainedRowspans",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_09_GroupStartsNearPageBottom",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_10_RowspanWithColspan",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_11_GroupFirstInTable_HeaderRepeats",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_12_GroupLastInTable_FooterAfter",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_13_GroupRowsAuto",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_14_GroupRowsAvoid_MovesWhole",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_15_SpanCellWithImage",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_16_SpanCellWithNestedTable",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_17_SpanCellVerticalAlignMiddle",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_18_GroupAfterSplitRow",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ },
+ {
+  "name": "RowspanSplit_19_GroupFromEach",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "Bound groups: Chrome gets the expanded rows (print_chrome.sh expands the model)",
+  "bound": true
+ },
+ {
+  "name": "RowspanSplit_20_RowAboveGroupStays",
+  "group": "RowspanSplit",
+  "chrome": true,
+  "why": "",
+  "bound": false
+ }
+]
