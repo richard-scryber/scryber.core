@@ -140,6 +140,17 @@ namespace Scryber.UnitLayouts
 
         [TestCategory(TestCategoryName)]
         [TestMethod()]
+        public void ImageFit_08_BeyondMinimumScale_Clipped()
+        {
+            //A 4000pt image fitted to an 802pt page would be 0.2 of its size - below the minimum scale reduction (0.249)
+            var (result, image) = Run("ImageFit_08_BeyondMinimumScale_Clipped");
+            Assert.AreEqual(4000, image.Height, 0.5, "An image that would be made smaller than the limit keeps its size");
+            Assert.IsTrue(result.LostContentWarnings.Any(w => w.Message.Contains("minimum scale reduction")),
+                "The clipped image should be reported: " + string.Join(" | ", result.Warnings.Select(w => w.Message)));
+        }
+
+        [TestCategory(TestCategoryName)]
+        [TestMethod()]
         public void ImageFit_07_FitsFreshPage_MovesNotShrunk()
         {
             var (result, image) = Run("ImageFit_07_FitsFreshPage_MovesNotShrunk");

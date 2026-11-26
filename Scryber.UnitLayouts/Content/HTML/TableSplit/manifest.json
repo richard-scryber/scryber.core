@@ -1064,6 +1064,13 @@
   "bound": false
  },
  {
+  "name": "ImageFit_08_BeyondMinimumScale_Clipped",
+  "group": "ImageFit",
+  "chrome": false,
+  "why": "Fitting a 4000pt image to an 802pt page would scale it to 0.2, below the default minimum scale reduction (0.249): it keeps its size, is clipped, and is reported",
+  "bound": false
+ },
+ {
   "name": "ImageFit_07_FitsFreshPage_MovesNotShrunk",
   "group": "ImageFit",
   "chrome": false,

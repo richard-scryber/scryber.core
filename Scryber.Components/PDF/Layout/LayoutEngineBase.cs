@@ -3726,6 +3726,14 @@ namespace Scryber.PDF.Layout
                 return required;
 
             double scale = h.PointsValue / required.Height.PointsValue;
+
+            //Not made smaller than the configured limit (ImagingOptions.MinimumScaleReduction): clipped instead
+            if (image is ImageBase limited && scale < limited.MinimumScaleReduction)
+            {
+                LogLostContent(this.Context, image, block, "is taller than the page, and fitting it would make it smaller than the minimum scale reduction of " + limited.MinimumScaleReduction + ", so it is clipped at the bottom of the page");
+                return required;
+            }
+
             Size fitted = new Size(required.Width * scale, h);
 
             if (this.Context.ShouldLogMessage)
