@@ -69,6 +69,24 @@ namespace Scryber.PDF.Layout
         private RowSplitState _split;
 
         /// <summary>
+        /// Returns true if the row splits where it is when it does not fit (break-inside: auto), rather than moving
+        /// whole to a fresh page first. A &lt;tr&gt; reads its own style; CSS tables and grids read their row div or items.
+        /// </summary>
+        protected virtual bool RowAllowsSplitInPlace(TableRow row, Style rowStyle)
+        {
+            return rowStyle.GetValue(StyleKeys.OverflowSplitKey, OverflowSplit.Any) == OverflowSplit.Any;
+        }
+
+        /// <summary>
+        /// True if the style sets break-inside (or page-break-inside) to auto itself, rather than leaving it unset.
+        /// </summary>
+        protected static bool IsExplicitlyAuto(Style style)
+        {
+            return null != style && style.TryGetValue(StyleKeys.OverflowSplitKey, out StyleValue<OverflowSplit> split)
+                   && split.Value(style) == OverflowSplit.Any;
+        }
+
+        /// <summary>
         /// True if this engine can split its rows across pages. CSS tables and grids keep their rows together for now (phase 4).
         /// </summary>
         protected virtual bool SupportsRowSplit
@@ -179,7 +197,7 @@ namespace Scryber.PDF.Layout
                 Row = row,
                 RowStyle = rowStyle,
                 RowPosition = rowpos,
-                AllowSplitInPlace = rowStyle.GetValue(StyleKeys.OverflowSplitKey, OverflowSplit.Any) == OverflowSplit.Any,
+                AllowSplitInPlace = this.RowAllowsSplitInPlace(row, rowStyle),
                 TableLevelStyles = tableLevelStyles
             };
             split.Pieces.Add(firstPiece);
@@ -560,17 +578,24 @@ namespace Scryber.PDF.Layout
         }
 
         /// <summary>
-        /// The height of the content laid out in the block so far, including the open blocks inside it.
+        /// The height of the content laid out in the row so far: the closed cells, and the closed content of the cell
+        /// that is open. What is still being placed (an open line or block in that cell) is not counted - it is the
+        /// content that did not fit, and it carries on wherever the row goes.
         /// </summary>
-        private static Unit LaidOutHeight(PDFLayoutBlock block)
+        private static Unit LaidOutHeight(PDFLayoutBlock row)
         {
             Unit max = Unit.Zero;
-            foreach (PDFLayoutRegion col in block.Columns)
+            foreach (PDFLayoutRegion col in row.Columns)
             {
                 Unit h = col.UsedSize.Height;
                 PDFLayoutItem last = col.Contents.Count > 0 ? col.Contents[col.Contents.Count - 1] : null;
-                if (last is PDFLayoutBlock open && !open.IsClosed)
-                    h += LaidOutHeight(open) + open.Position.Padding.Top + open.Position.Padding.Bottom + open.Position.Margins.Top + open.Position.Margins.Bottom;
+                if (last is PDFLayoutBlock cell && !cell.IsClosed)
+                {
+                    Unit inner = Unit.Zero;
+                    foreach (PDFLayoutRegion cellCol in cell.Columns)
+                        inner = Unit.Max(inner, cellCol.UsedSize.Height);
+                    h += inner + cell.Position.Padding.Top + cell.Position.Margins.Top;
+                }
                 max = Unit.Max(max, h);
             }
             return max;

@@ -2732,22 +2732,39 @@ namespace Scryber.PDF.Layout
             if (_cachedIsInClipped.HasValue)
                 return _cachedIsInClipped.Value;
             
-            var isInClipped = false;
-            
-            while (null != block)
-            {
-                if ((block.Position.OverflowAction == OverflowAction.Clip || block.Position.OverflowAction == OverflowAction.Visible) 
-                    && block.CurrentRegion == block.Columns[block.Columns.Length - 1])
-                {
-                    isInClipped = true;
-                    break;
-                }
-
-                block = block.GetParentBlock();
-            }
+            var isInClipped = null != FindClippedOrVisibleBlock(block);
 
             _cachedIsInClipped = isInClipped;
             return isInClipped;
+        }
+
+        /// <summary>
+        /// Returns the first block, from this one up, that clips its content (or lets it overflow visibly) and is in
+        /// its last column - so content inside it keeps laying out past its edge, rather than moving on. Or null.
+        /// A cell in a row that is splitting is passed over (its own content carries on in the next piece of the row),
+        /// unless the content is inside a block with a fixed height within the cell, which the cell clips as before.
+        /// </summary>
+        internal static PDFLayoutBlock FindClippedOrVisibleBlock(PDFLayoutBlock block)
+        {
+            bool passedFixedHeight = false;
+            while (null != block)
+            {
+                if (!passedFixedHeight && LayoutEngineTableCell.IsSplitRowCell(block))
+                {
+                    block = block.GetParentBlock();
+                    continue;
+                }
+
+                if (block.Position.Height.HasValue || block.Position.MaximumHeight.HasValue)
+                    passedFixedHeight = true;
+
+                if ((block.Position.OverflowAction == OverflowAction.Clip || block.Position.OverflowAction == OverflowAction.Visible)
+                    && block.CurrentRegion == block.Columns[block.Columns.Length - 1])
+                    return block;
+
+                block = block.GetParentBlock();
+            }
+            return null;
         }
 
         private bool? _cachedIsPositioned;
@@ -2801,9 +2818,21 @@ namespace Scryber.PDF.Layout
         protected PDFLayoutBlock GetClippingBlock(PDFLayoutRegion container)
         {
             var parent = container.Parent as PDFLayoutBlock;
+            bool passedFixedHeight = false;
 
             while (null != parent)
             {
+                //A cell in a row that is splitting does not clip its own content - it carries on in the next piece
+                //of the row. Content in a block with a fixed height inside it is still clipped by it, as before.
+                if (!passedFixedHeight && LayoutEngineTableCell.IsSplitRowCell(parent))
+                {
+                    parent = parent.GetParentBlock();
+                    continue;
+                }
+
+                if (parent.Position.Height.HasValue || parent.Position.MaximumHeight.HasValue)
+                    passedFixedHeight = true;
+
                 //Do we have multiple columns
                 if (parent.Columns.Length > 1)
                 {
@@ -3283,16 +3312,6 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
-        /// <summary>
-        /// Lets an inheritor change the position options for its block, before it is laid out (and for each block
-        /// that continues it in another region). The options passed can be shared with other components, so change
-        /// a clone. The base returns them unchanged.
-        /// </summary>
-        protected virtual PDFPositionOptions AdjustPositionOptions(PDFPositionOptions pos)
-        {
-            return pos;
-        }
-
         #region protected internal virtual bool TryContinueInNextPiece(...)
 
         /// <summary>
@@ -3334,7 +3353,7 @@ namespace Scryber.PDF.Layout
 
             int repeatindex = blockToClose.BlockRepeatIndex + 1;
 
-            PDFPositionOptions position = this.AdjustPositionOptions(this.FullStyle.CreatePostionOptions(this.Context.PositionDepth > 0));
+            PDFPositionOptions position = this.FullStyle.CreatePostionOptions(this.Context.PositionDepth > 0);
             PDFColumnOptions options = this.FullStyle.CreateColumnOptions();
 
             Rect total = new Rect(new Point(0, joinToRegion.Height), joinToRegion.UnusedBounds.Size);

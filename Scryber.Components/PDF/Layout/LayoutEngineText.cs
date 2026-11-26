@@ -1036,21 +1036,10 @@ namespace Scryber.PDF.Layout
             if (_cachedIsInClipped.HasValue)
                 return _cachedIsInClipped.Value;
             
-            var isInClipped = false;
-            
-            var block = this.CurrentLine.Region.GetParentBlock();
-            while (null != block)
-            {
-                if ((block.Position.OverflowAction == OverflowAction.Clip || block.Position.OverflowAction == OverflowAction.Visible)
-                    && block.CurrentRegion == block.Columns[block.Columns.Length - 1])
-                {
-                    isInClipped = true;
-                    _cachedClippingBlock = block;
-                    break;
-                }
-
-                block = block.GetParentBlock();
-            }
+            var block = LayoutEngineBase.FindClippedOrVisibleBlock(this.CurrentLine.Region.GetParentBlock());
+            var isInClipped = null != block;
+            if (isInClipped)
+                _cachedClippingBlock = block;
 
             _cachedIsInClipped = isInClipped;
             return isInClipped;

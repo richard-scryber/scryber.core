@@ -14,11 +14,23 @@ namespace Scryber.PDF.Layout
     public class LayoutEngineCSSTable : LayoutEngineTable
     {
         /// <summary>
-        /// CSS table and grid rows are kept together for now (rules C1 and C2, phase 4 of Plans/TableRowSplit.md).
+        /// Rule C1 (Plans/TableRowSplit.md): a display: table-row div follows the rules of a &lt;tr&gt;. It is kept
+        /// together by default, and break-inside: auto on the row div lets it split where it is.
+        /// Rows made up for loose cells (with no row div) are kept together.
         /// </summary>
-        protected override bool SupportsRowSplit
+        protected override bool RowAllowsSplitInPlace(TableRow row, Style rowStyle)
         {
-            get { return false; }
+            if (row is CSSTableRow cssRow && null != cssRow.Source)
+                return IsExplicitlyAuto(cssRow.Source.GetAppliedStyle());
+            return false;
+        }
+
+        /// <summary>
+        /// The row made for a display: table-row div, which keeps a reference to the div for its style.
+        /// </summary>
+        private sealed class CSSTableRow : TableRow
+        {
+            public Component Source { get; set; }
         }
 
         
@@ -173,7 +185,7 @@ namespace Scryber.PDF.Layout
 
         private static TableRow BuildSyntheticRow(Component source)
         {
-            var row = new TableRow();
+            var row = new CSSTableRow() { Source = source };
 
             if (!(source is IContainerComponent ic) || !ic.HasContent)
                 return row;

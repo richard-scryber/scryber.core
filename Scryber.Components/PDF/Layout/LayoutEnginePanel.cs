@@ -59,7 +59,7 @@ namespace Scryber.PDF.Layout
             if (this.Context.ShouldLogVerbose)
                 this.Context.TraceLog.Begin(TraceLevel.Verbose, "Panel Layout Engine", "Beginning layout of component '" + this.Component + "' as a viewport component");
 
-            PDFPositionOptions pos = this.AdjustPositionOptions(this.FullStyle.CreatePostionOptions(this.Context.PositionDepth > 0));
+            PDFPositionOptions pos = this.FullStyle.CreatePostionOptions(this.Context.PositionDepth > 0);
             PDFColumnOptions columns = this.FullStyle.CreateColumnOptions();
 
             //when measuring the content width (e.g. of a flex item) blocks without a width are the width of their content, rather than filling the space.

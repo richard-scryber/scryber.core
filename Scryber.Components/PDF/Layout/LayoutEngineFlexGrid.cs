@@ -17,11 +17,21 @@ namespace Scryber.PDF.Layout
     public class LayoutEngineFlexGrid : LayoutEngineTable
     {
         /// <summary>
-        /// CSS table and grid rows are kept together for now (rules C1 and C2, phase 4 of Plans/TableRowSplit.md).
+        /// Rule C2 (Plans/TableRowSplit.md): a grid row is kept together by default, and splits where it is only if
+        /// every item in it is set to break-inside: auto. One item set to avoid (or not set) keeps the row together.
         /// </summary>
-        protected override bool SupportsRowSplit
+        protected override bool RowAllowsSplitInPlace(TableRow row, Style rowStyle)
         {
-            get { return false; }
+            bool any = false;
+            foreach (TableCell cell in row.Cells)
+            {
+                if (!(cell is GridCell grid) || grid.Contents.Count == 0 || !(grid.Contents[0] is Component item))
+                    continue;
+                if (!IsExplicitlyAuto(item.GetAppliedStyle()))
+                    return false;
+                any = true;
+            }
+            return any;
         }
 
         // -----------------------------------------------------------------------
