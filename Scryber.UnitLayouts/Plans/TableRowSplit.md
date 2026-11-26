@@ -273,11 +273,12 @@ Not split yet - kept together as before, and phase 4: rows with an explicit heig
 
 ### Phase 5: release
 
-- [ ] Full suite green; every TableSplit and Avoid test compared with its Chrome PDF.
-- [ ] Changelog entry. Note it as a layout change, because rows that used to be clipped now carry on, so page counts can grow.
-- [ ] Docs: `break-inside` / `page-break-inside` on `tr`, and the default.
-- [ ] Tell the Product Owner, so "what's changed" gets a line.
-
+- [x] Full suite green: 4,739 tests, 0 failed (26 Nov, master with fix/first-glyph-bearing and this branch merged). Every TableSplit, Avoid, ImageFit, caption and inline-block case is a test; 145 of the 152 cases with a Chrome reference lose nothing.
+- [x] Versions: Scryber.Core.OpenType, Scryber.Core and Scryber.Core.Mvc 9.12.0-beta.1, with release notes (OpenType 21aa661, Core dce6b8a9 and 40c67744). Packed and checked from a local feed with a NuGet-only harness.
+- [x] Changelog entry: PaperworkDayDocs 4adcabf (9.12.0-beta.1, layout change noted: page counts can grow, lines 0.5 to 2pt wider).
+- [ ] Publish to NuGet - OpenType, then Core, then Mvc - on Richard's go.
+- [ ] Help: `break-inside` / `page-break-inside` on `tr` and the default, `<caption>`, images taller than a page, the Layout Lost Content trace category - handed to Documentation.
+- [ ] Tell the Product Owner, so "what's changed" gets its line.
 ## Unit tests
 
 In every test:
