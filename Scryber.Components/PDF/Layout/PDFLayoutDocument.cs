@@ -163,6 +163,147 @@ namespace Scryber.PDF.Layout
         // public methods
         //
 
+        #region Re-entering an earlier page - ReEnter(block), IsReEntered, CurrentReEntry
+
+        private Stack<PDFLayoutReEntry> _reentries;
+
+        /// <summary>
+        /// True while an earlier page (or an earlier block on this page) has been re-entered with ReEnter,
+        /// and not yet returned from.
+        /// </summary>
+        public bool IsReEntered
+        {
+            get { return null != _reentries && _reentries.Count > 0; }
+        }
+
+        /// <summary>
+        /// The innermost re-entry that is open, or null.
+        /// </summary>
+        public PDFLayoutReEntry CurrentReEntry
+        {
+            get { return this.IsReEntered ? _reentries.Peek() : null; }
+        }
+
+        /// <summary>
+        /// Re-opens a closed block - on this page or an earlier one - so that more content can be laid out in it,
+        /// and makes its page the current page. The block, and each block it is inside up to the page's content block,
+        /// must be the last thing in its parent's current region, so that it is where layout naturally carries on
+        /// (LastOpenBlock). Call Return (or Dispose) on the result to close them again and go back to the page that
+        /// was current before. Re-entries can be nested, and must be returned from in reverse order.
+        /// </summary>
+        /// <param name="block">The closed block to lay out more content into.</param>
+        /// <returns>The re-entry, which must be returned from.</returns>
+        /// <remarks>
+        /// While re-entered, the current page is the re-entered one, so links, form fields and page numbers
+        /// laid out there belong to that page. Content that overflows the re-entered page cannot start a new
+        /// page at the end of the document (LayoutEnginePage.MoveToNextPage refuses), so the code that re-enters
+        /// is responsible for where overflow goes.
+        /// </remarks>
+        public PDFLayoutReEntry ReEnter(PDFLayoutBlock block)
+        {
+            if (null == block)
+                throw new ArgumentNullException(nameof(block));
+
+            PDFLayoutPage page = block.GetLayoutPage();
+            if (null == page || !this.AllPages.Contains(page))
+                throw new InvalidOperationException("The block " + block + " is not on a page in this document, so cannot be re-entered");
+
+            //Collect the closed blocks from the one asked for, out to the page's content block
+            //(or to the first one that is still open).
+            var chain = new List<PDFLayoutBlock>();
+            PDFLayoutBlock current = block;
+            while (null != current)
+            {
+                if (!current.IsClosed)
+                    break;
+
+                chain.Add(current);
+                if (current == page.ContentBlock)
+                    break;
+
+                var parent = current.Parent as PDFLayoutBlock;
+                if (null == parent || parent == page.PageBlock)
+                    throw new InvalidOperationException("The block " + block + " is not inside the content of page " + page.PageIndex + " (it may be in a header or footer), so cannot be re-entered");
+
+                var region = parent.CurrentRegion;
+                if (null == region || region.Contents.Count == 0 || region.Contents[region.Contents.Count - 1] != current)
+                    throw new InvalidOperationException("Only the last block on a page can be re-entered, but " + current + " is not the last item in " + parent);
+
+                current = parent;
+            }
+
+            var reentry = new PDFLayoutReEntry(this, page, block, this.CurrentPage, this.CurrentPageIndex);
+
+            //Open from the outside in, taking each block's closed height off its parent region,
+            //as it will be added again when the block is closed.
+            bool reopenPage = page.IsClosed;
+            if (reopenPage)
+                page.ReOpenPage();
+
+            for (int i = chain.Count - 1; i >= 0; i--)
+            {
+                PDFLayoutBlock one = chain[i];
+                if (!one.CanReOpenForLayout)
+                    throw new InvalidOperationException("The block " + one + " was not closed after layout, so cannot be re-entered");
+
+                Unit closedHeight = one.ReOpenForLayout();
+                if (one != page.ContentBlock)
+                {
+                    var parentRegion = ((PDFLayoutBlock)one.Parent).CurrentRegion;
+                    Size used = parentRegion.UsedSize;
+                    used.Height -= closedHeight;
+                    parentRegion.UsedSize = used;
+                }
+            }
+
+            reentry.SetOpened(chain, reopenPage);
+
+            this.CurrentPage = page;
+            this.CurrentPageIndex = page.PageIndex;
+
+            if (null == _reentries)
+                _reentries = new Stack<PDFLayoutReEntry>();
+            _reentries.Push(reentry);
+
+            return reentry;
+        }
+
+        /// <summary>
+        /// Closes the blocks a re-entry opened, from the inside out, adding their new heights to their parents,
+        /// closes the page again if it was closed, and goes back to the page that was current before.
+        /// </summary>
+        internal void Return(PDFLayoutReEntry reentry)
+        {
+            if (!this.IsReEntered || _reentries.Peek() != reentry)
+                throw new InvalidOperationException("Re-entries must be returned from in the reverse order they were made");
+
+            _reentries.Pop();
+
+            var chain = reentry.OpenedBlocks;
+            var page = reentry.Page;
+            for (int i = 0; i < chain.Count; i++)
+            {
+                PDFLayoutBlock one = chain[i];
+                if (one.IsClosed)
+                    continue;
+
+                if (one.CurrentRegion != null && !one.CurrentRegion.IsClosed)
+                    one.CurrentRegion.Close();
+                one.Close();
+
+                if (one != page.ContentBlock)
+                    ((PDFLayoutBlock)one.Parent).CurrentRegion.AddToSize(one);
+            }
+
+            if (reentry.ReOpenedPage && !page.IsClosed)
+                page.Close();
+
+            this.CurrentPage = reentry.ReturnToPage;
+            this.CurrentPageIndex = reentry.ReturnToPageIndex;
+        }
+
+        #endregion
+
         #region public PDFLayoutPage BeginNewContinuationPage()
 
         /// <summary>

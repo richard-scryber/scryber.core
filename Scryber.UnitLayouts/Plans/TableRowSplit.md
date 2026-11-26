@@ -223,8 +223,13 @@ Seen along the way, for later phases:
 
 ### Phase 3: splitting rows (6 to 9 days, with option A)
 
-- [ ] **3a. Re-enterable pages:** make an earlier page current, reopen its blocks on the row's path, lay out, and close again and return. Give it unit tests of its own, outside tables.
-- [ ] **3b.** Link and form-field registration works on a re-entered page (TableSplit_63).
+- [x] **3a. Re-enterable pages:** make an earlier page current, reopen its blocks on the row's path, lay out, and close again and return. Give it unit tests of its own, outside tables.
+  - `PDFLayoutDocument.ReEnter(block)` returns a `PDFLayoutReEntry`; `Return()` (or `Dispose`) closes it. Re-entries stack and must be returned from in reverse order (`IsReEntered`, `CurrentReEntry`).
+  - Only the last block on a page (and the blocks it is in, up to the page's content block) can be re-entered, so layout carries on where `LastOpenBlock` looks. Anything else throws.
+  - A block records its open size when it closes (`RecordOpenSizes`), and `ReOpenForLayout` gives it back. Each re-opened block's closed height comes off its parent region, and its new height goes back on when it closes again; a round trip changes nothing (ReEnter_02).
+  - While re-entered, `LayoutEnginePage.MoveToNextPage` refuses to add a page: it would land after the last page, out of order. The table's split mode will send overflow into the next piece instead; anything else that overflows is reported as lost (ReEnter_04).
+  - Tests: `ReEnterPage_Tests` 01 to 06, using a test panel that holds a child back and lays it out on page 1 after reaching page 2.
+- [x] **3b.** Link and form-field registration works on a re-entered page (ReEnter_06 for links; fields use the same `CurrentPage`). Page numbers too (ReEnter_05). TableSplit_63 checks it inside a table once rows split.
 
 - [ ] The table engine reads the row's `OverflowSplit` (R and A rules).
 - [ ] Add split mode to `DoLayoutTableRow`: discard the first layout, create P0, and keep the list of pieces.

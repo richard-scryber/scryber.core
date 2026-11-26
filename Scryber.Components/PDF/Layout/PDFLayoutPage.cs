@@ -313,6 +313,19 @@ namespace Scryber.PDF.Layout
 
         #endregion
 
+        #region internal void ReOpenPage() + CloseReEnteredPage()
+
+        /// <summary>
+        /// Re-opens a closed page so that more content can be laid out on it (see PDFLayoutDocument.ReEnter).
+        /// The page block, header and footer stay closed - content goes into the content block.
+        /// </summary>
+        internal void ReOpenPage()
+        {
+            this.IsClosed = false;
+        }
+
+        #endregion
+
         #region internal PDFLayoutBlock LastOpenBlock()
 
         /// <summary>
