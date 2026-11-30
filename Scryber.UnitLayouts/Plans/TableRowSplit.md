@@ -277,7 +277,8 @@ Not split yet - kept together as before, and phase 4: rows with an explicit heig
 - [x] Versions: Scryber.Core.OpenType, Scryber.Core and Scryber.Core.Mvc 9.12.0-beta.1, with release notes (OpenType 21aa661, Core dce6b8a9 and 40c67744). Packed and checked from a local feed with a NuGet-only harness.
 - [x] Changelog entry: PaperworkDayDocs 4adcabf (9.12.0-beta.1, layout change noted: page counts can grow, lines 0.5 to 2pt wider).
 - [x] Published to NuGet 26 Nov 2026 - OpenType, Core, Mvc 9.12.0-beta.1, on Richard's go.
-- [ ] Help: `break-inside` / `page-break-inside` on `tr` and the default, `<caption>`, images taller than a page, the Layout Lost Content trace category - handed to Documentation.
+- [x] Released 9.12.0 to NuGet 30 Nov 2026 (same code as the beta), with Help approved by Richard.
+- [x] Help: `break-inside` / `page-break-inside` on `tr` and the default, `<caption>`, images taller than a page, the Layout Lost Content trace category - written by Documentation (PaperworkDayDocs 94e1349), engine-checked, approved by Richard 30 Nov.
 - [ ] Tell the Product Owner, so "what's changed" gets its line.
 ## Unit tests
 
