@@ -6,7 +6,7 @@
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>Scryber.snk</AssemblyOriginatorKeyFile>
     <PackageId>Scryber.Core</PackageId>
-    <PackageVersion>9.12.0-beta.1</PackageVersion>
+    <PackageVersion>9.12.0</PackageVersion>
     <Authors>richard@paperworkday.com</Authors>
     <Copyright>Richard Hewitson 2026</Copyright>
     <License>LICENSE.md</License>
@@ -14,7 +14,7 @@
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
     <Owners>richard@scryber.co.uk</Owners>
     <PackageProjectUrl>https://github.com/richard-scryber/scryber.core</PackageProjectUrl>
-    <PackageReleaseNotes>9.12.0-beta.1
+    <PackageReleaseNotes>9.12.0
 New: table rows split across pages. A row taller than the space left on its page is no longer cut off at the bottom of the page. A row is kept together by default (break-inside: avoid, as before): if it fits on the next page it moves there whole; if it is taller than a page it moves once and then splits, each cell carrying on down the following pages below the repeated header rows, with the next row after its tallest cell. A row set to break-inside: auto (or page-break-inside: auto) splits where it is. A cell that ends before the others carries its borders and background on down the row's later pages. This applies to tables, display: table divs and grids (a grid row splits in place when every item in it is set to auto), rowspan groups (the group moves whole, then splits, with the spanning cell running alongside) and tables inside cells.
 Changed: as rows that were cut off now carry on, a document can have more pages than before. Rows that fit on a page still move to the next page whole, as before.
 New: content that is cut off or not laid out is always reported in the trace log, once, as a warning under the category Layout Lost Content, naming the element - and for a table row its number and table.
@@ -24,7 +24,7 @@ New: an image taller than the page it is at the top of is made smaller to fit, k
 New: the html caption element of a table. It is a block above the table, as wide as the table, centred by default, and can hold any content. A table with no set width is made at least as wide as the content of its caption. caption-side is not yet supported.
 New: an inline-block holding a table, alone on its line, is laid out as a block, so its table can split across pages.
 Fixed: break-inside: initial (and page-break-inside: initial) is auto, as in css. It was avoid.
-Fixed (with Scryber.Core.OpenType 9.12.0-beta.1): each run of text was measured short by the left side bearing of its first glyph, so the space before a bound value, a span or a change of font all but disappeared (Period up to30 September). Runs now take their full width, as in a browser: lines are about 0.5 to 2 points wider, so a line can break one word earlier than before. Requires Scryber.Core.OpenType 9.12.0-beta.1.
+Fixed (with Scryber.Core.OpenType 9.12.0): each run of text was measured short by the left side bearing of its first glyph, so the space before a bound value, a span or a change of font all but disappeared (Period up to30 September). Runs now take their full width, as in a browser: lines are about 0.5 to 2 points wider, so a line can break one word earlier than before. Requires Scryber.Core.OpenType 9.12.0.
 New: for layout engine authors, PDFLayoutDocument.ReEnter(block) re-opens the last block of an earlier page for more layout and makes that page current (links, fields and page numbers then belong to it); Return() closes it again. LayoutEngineBase.TryContinueInNextPiece lets an engine take overflow from content inside its own blocks.
 
 9.11.0
