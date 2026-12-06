@@ -2,6 +2,14 @@
 
 Scope only. No code until Richard schedules it. Written 3 December 2026 by the Scryber Core Engine session, for Richard, copied to the Paperwork Product Owner.
 
+## Richard's decisions (6 December 2026)
+
+1. **Default AES-256** whenever a password or restrictions are set.
+2. **The Designer offers an "older readers (RC4)" choice.** Delivery's work; the Product Owner has been told.
+3. **9.12.1 ships first**, on its own, for the minor fixes.
+4. **AcroForms is definitely in 10.0.** AES-256 is not a rush job.
+5. **qpdf installed** for the reader tests (12.4.3, Homebrew).
+
 ## Where we are
 
 - The engine writes only the standard security handler with RC4: `PDFEncrypterV1R2` (40-bit) and `PDFEncrypterV2R3` (128-bit, the default). `MD5Managed` made it run in the browser; the cipher is unchanged.
@@ -21,7 +29,7 @@ The PDF 2.0 standard security handler, V5 R6:
 
 **Header:** write `%PDF-1.7` with the `/Extensions << /ADBE << /BaseVersion /1.7 /ExtensionLevel 8 >> >>` entry in the catalog, which is what Acrobat X+ writes for R6. A `%PDF-2.0` header is the alternative, but some older tools complain about it.
 
-**Default (Richard to confirm):** AES-256 whenever a password or restrictions are set; RC4 128-bit only when asked for by name.
+**Default (confirmed by Richard, 6 Dec):** AES-256 whenever a password or restrictions are set; RC4 128-bit only when asked for by name.
 
 **With PDF/A (n64):** the Strict-throws / Lax-warns rule belongs with n64. `OutputCompliance` has only `None` today, so n63 leaves the check in place for n64 to fill.
 
@@ -74,7 +82,7 @@ Each file through:
 - **pdf.js** 2.14 (the Viewer's) and current, in the browser: opens with the user password, owner password unlocks, restrictions honoured.
 - **Acrobat DC** (installed on Richard's Mac): opens, Document Properties > Security shows "AES 256-bit"; restrictions honoured. For the restrictions-only form file, fill the form, open the attachment, save, re-open.
 - **macOS Preview / PDFKit**: `isEncrypted`, `unlock`, `allowsCopying`, `allowsPrinting` from a small Swift checker, as used today.
-- **qpdf** `--check`, `--show-encryption` and decrypt-with-password. qpdf isn't installed; installing it needs Richard's OK.
+- **qpdf** 12.4.3 `--check`, `--show-encryption` and decrypt-with-password.
 - **Chrome's built-in viewer**, as a spot check.
 - **Regression:** RC4 40- and 128-bit still selectable and still open everywhere.
 
@@ -87,7 +95,7 @@ Nothing is claimed until this matrix passes.
 | Engine: managed AES, R6 handler, AESV3 filter, catalog extension, `SecurityType` value and default, random owner password, append-log fix, clear errors for encrypted input, tests | Scryber Core Engine |
 | Changelog, engine Help facts (verified by me) | Scryber Core Engine (changelog), Documentation (pages) |
 | Paperwork.Core / Extensions: pass the setting through, check nothing hard-codes RC4 128 | Delivery |
-| Designer Document properties: security wording ("AES-256"), whether to offer an "older readers (RC4)" choice | Delivery, Richard decides |
+| Designer Document properties: security wording ("AES-256") and an "older readers (RC4)" choice (decided 6 Dec) | Delivery |
 | CLI: option and help text | Delivery |
 | Security page, Marketing claim ("AES-256") | Marketing, after the reader matrix passes |
 
