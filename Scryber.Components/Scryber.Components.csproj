@@ -6,7 +6,7 @@
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>Scryber.snk</AssemblyOriginatorKeyFile>
     <PackageId>Scryber.Core</PackageId>
-    <PackageVersion>9.12.0</PackageVersion>
+    <PackageVersion>9.12.1</PackageVersion>
     <Authors>richard@paperworkday.com</Authors>
     <Copyright>Richard Hewitson 2026</Copyright>
     <License>LICENSE.md</License>
@@ -14,7 +14,12 @@
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
     <Owners>richard@scryber.co.uk</Owners>
     <PackageProjectUrl>https://github.com/richard-scryber/scryber.core</PackageProjectUrl>
-    <PackageReleaseNotes>9.12.0
+    <PackageReleaseNotes>9.12.1
+Fixed: an attribute, title or meta content that starts and ends with an expression and holds more than one (e.g. title='{{model.first}} {{model.last}}', or '{{a}}{{b}}') failed to bind. The expressions, and any text between them, are now joined - as they already were when the value started or ended with text.
+New: the svg transform rotate(angle cx cy), which turns a shape about the point cx, cy (e.g. transform='rotate(45 50 50)'). Only rotate(angle), about the origin, was supported.
+Changed: a literal value on a var data-value (e.g. data-value='12'), which only takes an expression, now fails with a message that says so and how to write it - data-value='{{12}}', or data-value="{{'text'}}". It failed with 'Object reference not set to an instance of an object'.
+
+9.12.0
 New: table rows split across pages. A row taller than the space left on its page is no longer cut off at the bottom of the page. A row is kept together by default (break-inside: avoid, as before): if it fits on the next page it moves there whole; if it is taller than a page it moves once and then splits, each cell carrying on down the following pages below the repeated header rows, with the next row after its tallest cell. A row set to break-inside: auto (or page-break-inside: auto) splits where it is. A cell that ends before the others carries its borders and background on down the row's later pages. This applies to tables, display: table divs and grids (a grid row splits in place when every item in it is set to auto), rowspan groups (the group moves whole, then splits, with the spanning cell running alongside) and tables inside cells.
 Changed: as rows that were cut off now carry on, a document can have more pages than before. Rows that fit on a page still move to the next page whole, as before.
 New: content that is cut off or not laid out is always reported in the trace log, once, as a warning under the category Layout Lost Content, naming the element - and for a table row its number and table.
@@ -210,12 +215,12 @@ Paperwork.Core is its successor and the recommended package for new projects. It
 Scryber.Core still works as it always has, and will continue to be maintained and supported. It is released under the LGPL licence, so you can use it in commercial applications.</Description>
     <PackOnBuild>false</PackOnBuild>
     <RootNamespace>Scryber</RootNamespace>
-    <Version>9.12.0.0</Version>
+    <Version>9.12.1.0</Version>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
     <PackageIcon>PaperworkLogoTransparent.png</PackageIcon>
     <RepositoryUrl>https://github.com/richard-scryber/scryber.core</RepositoryUrl>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>9.12.0.0</FileVersion>
+    <FileVersion>9.12.1.0</FileVersion>
     <RepositoryType>Git</RepositoryType>
     <Configurations>Release;Debug</Configurations>
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage</TargetsForTfmSpecificBuildOutput>
