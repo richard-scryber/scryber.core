@@ -673,6 +673,13 @@ namespace Scryber.Generation
                     {
                         GenerateBindingExpression(reader, container, cdef, attr, value, factory);
                     }
+                    else if (attr is ParserAttributeDefinition attrDefn && attrDefn.IsBindableOnly)
+                    {
+                        //A binding only attribute (e.g. var data-value) has no converter for a literal value, so say what is wrong rather than fail with a null reference.
+                        throw new PDFParserException("The '" + name + "' attribute only accepts a binding expression, but has the literal value '" + value
+                                                     + "'. Write it as an expression - for example " + name + "=\"{{" + value + "}}\" for a number, or "
+                                                     + name + "=\"{{'" + value + "'}}\" for text.");
+                    }
                     else
                     {
                         object actualValue;

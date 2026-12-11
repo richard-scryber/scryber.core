@@ -272,7 +272,7 @@ namespace Scryber.Generation
             {
                 return false;
             }
-            else if(value.StartsWith(BindingStartChar) && value.EndsWith(BindingEndChar))
+            else if(value.StartsWith(BindingStartChar) && value.EndsWith(BindingEndChar) && !IsMultipleHandlebarsExpression(value))
             {
                 return TryGetBindingExpression(ref value, out bindingfactory, settings);
             }
@@ -341,6 +341,19 @@ namespace Scryber.Generation
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// Returns true if the value starts with a {{ expression and ends with }}, but that first expression
+        /// does not cover the whole value - e.g. {{a}} {{b}} or {{a}}{{b}} - so it must be treated as a concatenation, not a single expression.
+        /// </summary>
+        private static bool IsMultipleHandlebarsExpression(string value)
+        {
+            if (!value.StartsWith(BindingDoubleSeparator) || value.StartsWith(BindingTrippleEscape))
+                return false;
+
+            var match = handlebarsMatcher.Match(value);
+            return match.Success && match.Index == 0 && match.Length < value.Length;
         }
 
         internal static bool IsCSSVariableOrCalcExpression(ref string value,

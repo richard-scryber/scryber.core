@@ -51,12 +51,42 @@ namespace Scryber.Svg
         {
             SVGTransformOperationSet parsed = new SVGTransformOperationSet();
 
+            if (null != value && value.IndexOf("rotate(", StringComparison.Ordinal) >= 0)
+                value = ExpandRotateAboutPoint(value);
+
             if (TransformOperationSet.ParseIntoSet(parsed, value, ParseRotateDegrees, null, null, ParseSkewDegrees))
             {
                 return parsed;
             }
             else
                 return null;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex RotateAboutPointMatcher = new System.Text.RegularExpressions.Regex(
+            @"rotate\(\s*([^\s,\)]+)\s*[\s,]\s*([^\s,\)]+)\s*[\s,]\s*([^\s,\)]+)\s*\)");
+
+        /// <summary>
+        /// The SVG rotate(a cx cy) form rotates about the point (cx, cy). It is the same as translate(cx cy) rotate(a) translate(-cx -cy),
+        /// so the value is expanded to that before it is parsed.
+        /// </summary>
+        private static string ExpandRotateAboutPoint(string value)
+        {
+            return RotateAboutPointMatcher.Replace(value, match =>
+            {
+                var cx = match.Groups[2].Value;
+                var cy = match.Groups[3].Value;
+                return "translate(" + cx + " " + cy + ") rotate(" + match.Groups[1].Value + ") translate(" + Negate(cx) + " " + Negate(cy) + ")";
+            });
+        }
+
+        private static string Negate(string number)
+        {
+            if (number.StartsWith("-"))
+                return number.Substring(1);
+            else if (number.StartsWith("+"))
+                return "-" + number.Substring(1);
+            else
+                return "-" + number;
         }
 
         private static readonly TransformOperationParser SkewXParser = new TransformOperationParser(ParseSkewDegrees);
