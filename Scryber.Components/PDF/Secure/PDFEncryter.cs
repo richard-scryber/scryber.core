@@ -114,6 +114,14 @@ namespace Scryber.PDF.Secure
 
         internal abstract IStreamFilter CreateEncryptionFilter(int objectnum, int objectgen);
 
+        /// <summary>
+        /// Returns the length of a stream once it is encrypted. RC4 does not change the length, which is the default.
+        /// </summary>
+        internal virtual long GetEncryptedLength(long plainLength)
+        {
+            return plainLength;
+        }
+
         //
         // IDisposable
         //

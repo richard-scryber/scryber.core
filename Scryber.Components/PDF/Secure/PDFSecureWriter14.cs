@@ -46,6 +46,16 @@ namespace Scryber.PDF.Secure
                 get { return null != Encrypter; }
             }
 
+            /// <summary>
+            /// The depth of dictionaries in the object data - 1 is the object's own dictionary
+            /// </summary>
+            public int DictionaryDepth { get; set; }
+
+            /// <summary>
+            /// True while the value of the object's own /Length entry (the stream length) is being written
+            /// </summary>
+            public bool WritingStreamLength { get; set; }
+
             public PDFObjectEncryptionStream(PDFObjectRef oref)
             {
                 if (null == oref)
@@ -62,6 +72,7 @@ namespace Scryber.PDF.Secure
         private PerformanceMonitor _monitor;
         private PDFObjectRef _encryptionobject;
         private Stack<PDFObjectEncryptionStream> _encrypters;
+        private bool _writingEncryptionDictionary;
 
         #endregion
 
@@ -213,7 +224,17 @@ namespace Scryber.PDF.Secure
         /// <remarks>A reference to the written encrypt object is held so that it can be output on the trailer dictionary later on</remarks>
         public override void CloseDocument(PDFDocumentID documentid)
         {
-            PDFObjectRef enc = this.Security.WriteTo(this);
+            //the encryption dictionary has its own /Length (the key length), and is not encrypted
+            _writingEncryptionDictionary = true;
+            PDFObjectRef enc;
+            try
+            {
+                enc = this.Security.WriteTo(this);
+            }
+            finally
+            {
+                _writingEncryptionDictionary = false;
+            }
             _encryptionobject = enc;
             base.CloseDocument(documentid);
         }
@@ -269,6 +290,76 @@ namespace Scryber.PDF.Secure
 
         #endregion
 
+
+        #region stream lengths - BeginDictionary, EndDictionary, BeginDictionaryEntry, EndDictionaryEntry, WriteNumber
+
+        //
+        // Callers write a stream's /Length from the plain data. A cipher that changes the length (AES adds an IV and padding)
+        // needs the encrypted length instead, so the value of the object's own /Length entry is converted as it is written.
+        //
+
+        private PDFObjectEncryptionStream CurrentObjectDictionary
+        {
+            get
+            {
+                if (_encrypters.Count == 0 || _writingEncryptionDictionary)
+                    return null;
+                var current = _encrypters.Peek();
+                return current.InsideStream ? null : current;
+            }
+        }
+
+        public override void BeginDictionary()
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.DictionaryDepth++;
+            base.BeginDictionary();
+        }
+
+        public override void EndDictionary()
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.DictionaryDepth--;
+            base.EndDictionary();
+        }
+
+        public override void BeginDictionaryEntry(string name)
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.WritingStreamLength = current.DictionaryDepth == 1 && name == "Length";
+            base.BeginDictionaryEntry(name);
+        }
+
+        public override void EndDictionaryEntry()
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.WritingStreamLength = false;
+            base.EndDictionaryEntry();
+        }
+
+        public override void WriteNumber(int value)
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current && current.WritingStreamLength)
+                base.WriteNumber(this.Security.GetEncryptedLength(value));
+            else
+                base.WriteNumber(value);
+        }
+
+        public override void WriteNumber(long value)
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current && current.WritingStreamLength)
+                base.WriteNumber(this.Security.GetEncryptedLength(value));
+            else
+                base.WriteNumber(value);
+        }
+
+        #endregion
 
         #region public override void WriteStringLiteral(string value, Scryber.FontEncoding encoding)
 

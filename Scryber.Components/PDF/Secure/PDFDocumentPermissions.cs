@@ -115,7 +115,7 @@ namespace Scryber.PDF.Secure
                 PermissionFlags allAllowed;
                 if (type == SecurityType.Standard40Bit)
                     allAllowed = allAllowedR2;
-                else if (type == SecurityType.Standard128Bit)
+                else if (type == SecurityType.Standard128Bit || type == SecurityType.Standard256BitAES)
                     allAllowed = allAllowedR3;
                 else
                     allAllowed = (PermissionFlags)(-1);
@@ -168,7 +168,7 @@ namespace Scryber.PDF.Secure
             SecurityType type = this.Type;
             if (type == SecurityType.Standard40Bit)
                 return GetRestrictionsV2();
-            else if (type == SecurityType.Standard128Bit)
+            else if (type == SecurityType.Standard128Bit || type == SecurityType.Standard256BitAES)
                 return GetRestrictionsV3();
             else
                 return GetOtherRestrictions();
@@ -180,12 +180,17 @@ namespace Scryber.PDF.Secure
                 return SecurityType.Standard40Bit;
             else if (this.Version == 2 && this.Revision == 3)
                 return SecurityType.Standard128Bit;
+            else if (this.Version == 5 && this.Revision == 6)
+                return SecurityType.Standard256BitAES;
             else
                 return SecurityType.Other;
         }
 
         private void ApplySecurityType(SecurityType type)
         {
+            //the factory depends on the version and revision
+            _factory = null;
+
             if (type == SecurityType.Standard128Bit)
             {
                 this.Version = 2;
@@ -195,6 +200,11 @@ namespace Scryber.PDF.Secure
             {
                 this.Version = 1;
                 this.Revision = 2;
+            }
+            else if (type == SecurityType.Standard256BitAES)
+            {
+                this.Version = 5;
+                this.Revision = 6;
             }
         }
 

@@ -269,7 +269,7 @@ namespace Scryber.PDF
                 permissions = new PDFDocumentPermissions();
 
             var encFactory = permissions.GetFactory();
-            var enc = encFactory.InitEncrypter(owner, user, id, permissions.GetRestrictions(), forDoc.PerformanceMonitor);
+            var enc = encFactory.InitEncrypter(owner, user, id, permissions.GetRestrictions(), forDoc.PerformanceMonitor, forDoc.TraceLog);
             
             return new PDF.Secure.PDFSecureWrite14Factory(enc);
         }

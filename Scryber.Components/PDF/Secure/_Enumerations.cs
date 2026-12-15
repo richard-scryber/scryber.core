@@ -6,7 +6,7 @@ using System.Text;
 namespace Scryber.PDF.Secure
 {
     /// <summary>
-    /// Defines the standard encryption types for the RC4 algorithm
+    /// Defines the standard security handler types - RC4 40 and 128 bit, and AES 256 bit
     /// </summary>
     public enum SecurityType
     {
@@ -23,7 +23,12 @@ namespace Scryber.PDF.Secure
         /// <summary>
         /// A non-standard type
         /// </summary>
-        Other
+        Other = 2,
+
+        /// <summary>
+        /// 256bit AES encryption - Version 5, revision 6 (PDF 2.0). Needs Acrobat X or later, or another current reader.
+        /// </summary>
+        Standard256BitAES = 3
     }
 
     /// <summary>
