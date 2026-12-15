@@ -1125,9 +1125,44 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(resolutionX, image.HorizontalResolution);
             Assert.AreEqual(resolutionY, image.VerticalResolution);
 
-            
+
         }
 
-        
+        //ImageReader (and DataImage, which uses it) takes raw bytes in any format TFM.Imaging decodes,
+        //BMP included. The <img> factories do not match .bmp, so this is the way BMP comes in.
+        [TestMethod]
+        [DataRow("landscape24.bmp", 80, 54, ColorSpace.RGB, 3, false, "/DeviceRGB")]
+        [DataRow("logo32_alpha.bmp", 64, 64, ColorSpace.RGB, 3, true, "/SMask")]
+        [DataRow("group8.bmp", 99, 86, ColorSpace.Custom, 1, false, "/Indexed")]
+        public void ImageReader_ReadsBmp(string file, int width, int height, ColorSpace colorSpace, int colorsPerSample, bool hasAlpha, string inPdf)
+        {
+            var path = DocStreams.AssertGetTemplatePath("HTML/Images/" + file);
+
+            PDFImageDataBase data;
+            using (var stream = IO.File.OpenRead(path))
+                data = (PDFImageDataBase)ImageReader.Create().ReadStream(path, stream, false);
+
+            Assert.AreEqual(width, data.PixelWidth);
+            Assert.AreEqual(height, data.PixelHeight);
+            Assert.AreEqual(colorSpace, data.ColorSpace);
+            Assert.AreEqual(8, data.BitsPerColor);
+            Assert.AreEqual(colorsPerSample, data.ColorsPerSample);
+            Assert.AreEqual(hasAlpha, data.HasAlpha);
+
+            //Pillow writes 96 dpi as 3780 pixels per metre.
+            Assert.AreEqual(96, data.HorizontalResolution);
+            Assert.AreEqual(96, data.VerticalResolution);
+
+            var doc = new Document();
+            var page = new Page();
+            doc.Pages.Add(page);
+            page.Contents.Add(new Image() { Data = data });
+
+            using var output = new IO.MemoryStream();
+            doc.SaveAsPDF(output);
+            var pdf = System.Text.Encoding.Latin1.GetString(output.ToArray());
+            Assert.IsTrue(pdf.Contains("/Subtype /Image"), "Expected an image XObject in the PDF");
+            Assert.IsTrue(pdf.Contains(inPdf), "Expected " + inPdf + " in the PDF");
+        }
     }
 }

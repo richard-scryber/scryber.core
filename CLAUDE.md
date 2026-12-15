@@ -2128,7 +2128,7 @@ Recommended Unicode fonts:
 
 ## Image Handling
 
-- **Formats**: JPEG, PNG, GIF, TIFF, WebP (decoded by TFM.Imaging)
+- **Formats**: JPEG, PNG, GIF, TIFF, WebP (decoded by TFM.Imaging). BMP is decoded too, but only from raw bytes (`ImageReader`, `DataImage`, `img-data` binding): no factory matches a `.bmp` path or a `data:image/bmp` URL
 - **Data URLs**: `src="data:image/..."` for embedded images
 - **Remote Loading**: Async HTTP requests
 - **Colour**: written as decoded: DeviceGray, DeviceRGB, DeviceCMYK or an Indexed palette, at the image's own bit depth; alpha as a soft mask only when some pixel is not opaque, single-colour transparency as a /Mask colour key
