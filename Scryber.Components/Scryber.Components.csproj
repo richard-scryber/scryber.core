@@ -6,7 +6,7 @@
     <SignAssembly>true</SignAssembly>
     <AssemblyOriginatorKeyFile>Scryber.snk</AssemblyOriginatorKeyFile>
     <PackageId>Scryber.Core</PackageId>
-    <PackageVersion>9.12.1</PackageVersion>
+    <PackageVersion>9.12.2</PackageVersion>
     <Authors>richard@paperworkday.com</Authors>
     <Copyright>Richard Hewitson 2026</Copyright>
     <License>LICENSE.md</License>
@@ -14,7 +14,12 @@
     <PackageReadmeFile>README.nuget.md</PackageReadmeFile>
     <Owners>richard@scryber.co.uk</Owners>
     <PackageProjectUrl>https://github.com/richard-scryber/scryber.core</PackageProjectUrl>
-    <PackageReleaseNotes>9.12.1
+    <PackageReleaseNotes>9.12.2
+Fixed: an embedded TrueType font written as a simple font - one with a Mac Roman character map but no Unicode 2.0 map, as Century Gothic - had no /FirstChar, /LastChar or /Widths, which the PDF specification requires, so Acrobat could reject the font. Browsers drew it from the font's own widths, so it looked right there (pull request #203, from twofatmonkeys).
+Fixed: text in those fonts drew the wrong glyphs outside ASCII - an accented letter as two other characters, and curly quotes, dashes, the ellipsis and the euro sign as '?'. A font that also has a Windows Unicode map is now written with the WinAnsi encoding against that map, the one text is measured with, so the characters of windows-1252 draw as themselves. A font with no Windows map is written as before (pull request #204, from twofatmonkeys).
+Fixed: the font descriptor of an embedded TrueType font claimed a weight of 700 for every font, had the page resource name rather than the font's name (on simple fonts), and wrote its ascent (scaled by 0.6), descent, cap height, x-height and average width in the font's own units rather than the 1000 units of a PDF glyph. The weight now comes from the font, and the metrics are converted. Layout is unchanged (pull request #203).
+
+9.12.1
 Fixed: an attribute, title or meta content that starts and ends with an expression and holds more than one (e.g. title='{{model.first}} {{model.last}}', or '{{a}}{{b}}') failed to bind. The expressions, and any text between them, are now joined - as they already were when the value started or ended with text.
 New: the svg transform rotate(angle cx cy), which turns a shape about the point cx, cy (e.g. transform='rotate(45 50 50)'). Only rotate(angle), about the origin, was supported.
 Changed: a literal value on a var data-value (e.g. data-value='12'), which only takes an expression, now fails with a message that says so and how to write it - data-value='{{12}}', or data-value="{{'text'}}". It failed with 'Object reference not set to an instance of an object'.
@@ -215,12 +220,12 @@ Paperwork.Core is its successor and the recommended package for new projects. It
 Scryber.Core still works as it always has, and will continue to be maintained and supported. It is released under the LGPL licence, so you can use it in commercial applications.</Description>
     <PackOnBuild>false</PackOnBuild>
     <RootNamespace>Scryber</RootNamespace>
-    <Version>9.12.1.0</Version>
+    <Version>9.12.2.0</Version>
     <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
     <PackageIcon>PaperworkLogoTransparent.png</PackageIcon>
     <RepositoryUrl>https://github.com/richard-scryber/scryber.core</RepositoryUrl>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>
-    <FileVersion>9.12.1.0</FileVersion>
+    <FileVersion>9.12.2.0</FileVersion>
     <RepositoryType>Git</RepositoryType>
     <Configurations>Release;Debug</Configurations>
     <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);CopyProjectReferencesToPackage</TargetsForTfmSpecificBuildOutput>
