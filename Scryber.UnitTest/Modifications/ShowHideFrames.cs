@@ -40,11 +40,12 @@ public class ShowHideFrames
         const int lastSetStart = 130;
         const int lastSetCount = 0;
 
-        PDFObjectRef firstPageRef = new PDFObjectRef(1359, 0);
-        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1379, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstPageRef = new PDFObjectRef(1358, 0);
+        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1378, 0);
 
-        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1380, 0);
-        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1381, 0);
+        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1379, 0);
+        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1380, 0);
         
         //PDFObjectRef first2ndSectionPageRef = new PDFObjectRef(1382, 0);
         //PDFObjectRef last2ndSectionPageRef = new PDFObjectRef(1392, 0);
@@ -446,8 +447,9 @@ public class ShowHideFrames
         const int lastSetCount = 0;
         
 
-        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(22, 0);
-        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(23, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(21, 0);
+        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(22, 0);
         
         
         var src = "<html xmlns='http://www.w3.org/1999/xhtml'>" +

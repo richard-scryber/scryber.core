@@ -9,16 +9,7 @@
 
   <ItemGroup>
     <None Remove="Imaging\" />
-    <None Remove="SixLabors.ImageSharp" />
     <None Remove="Imaging\Formats\" />
-    <None Remove="ImageSharp\netstandard2.0\SixLabors.ImageSharp.deps.json" />
-    <None Remove="ImageSharp\netstandard2.0\SixLabors.ImageSharp.dll" />
-    <None Remove="ImageSharp\netstandard2.0\SixLabors.ImageSharp.pdb" />
-    <None Remove="ImageSharp\netstandard2.0\SixLabors.ImageSharp.xml" />
-    <None Remove="ImageSharp\netcoreapp3.1\SixLabors.ImageSharp.deps.json" />
-    <None Remove="ImageSharp\netcoreapp3.1\SixLabors.ImageSharp.dll" />
-    <None Remove="ImageSharp\netcoreapp3.1\SixLabors.ImageSharp.pdb" />
-    <None Remove="ImageSharp\netcoreapp3.1\SixLabors.ImageSharp.xml" />
     <None Remove="System.Runtime.InteropServices.RuntimeInformation" />
     <None Remove="System.Drawing.Common" />
   </ItemGroup>
@@ -30,6 +21,6 @@
     <ProjectReference Include="..\Scryber.Drawing\Scryber.Drawing.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="SixLabors.ImageSharp" />
+    <PackageReference Include="TFM.Imaging" />
   </ItemGroup>
 </Project>

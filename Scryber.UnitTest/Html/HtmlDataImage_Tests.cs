@@ -32,14 +32,23 @@ namespace Scryber.Core.UnitTests.Html
         /// </summary>
         /// <param name="img"></param>
         /// <param name="compressed"></param>
-        public void AssertPngImage(PDFImageXObject img, bool compressed, bool hasAlpha = true)
+        /// <param name="precompressed">True when the PNG is embedded as its own zlib stream (no alpha, not interlaced).</param>
+        public void AssertPngImage(PDFImageXObject img, bool compressed, bool hasAlpha = true, bool precompressed = false)
         {
             if (hasAlpha)
                 Assert.IsTrue(img.ImageData.HasAlpha);
             else
                 Assert.IsFalse(img.ImageData.HasAlpha);
 
-            Assert.IsFalse(img.ImageData.IsPrecompressedData);
+            Assert.AreEqual(precompressed, img.ImageData.IsPrecompressedData);
+
+            if (precompressed)
+            {
+                //Written with its own FlateDecode filter and PNG predictor, not the document's compression.
+                Assert.AreEqual(1, img.ImageData.Filters.Length, "Expected a single filter");
+                Assert.AreEqual(PDFDeflateStreamFilter.DefaultFilterName, img.ImageData.Filters[0].FilterName, "Expected the PNG's own FlateDecode filter");
+                return;
+            }
 
             if (compressed)
             {
@@ -388,7 +397,7 @@ vDZbnTbOX+8/wDrufvXhw4hh7z/AOu5+9eUV55U6V5xUX/NeHDgBbw4cOAH/9k=";
 
             Assert.AreEqual(1, doc.SharedResources.Count, "Expected only 1 resource");
             Assert.IsInstanceOfType(doc.SharedResources[0], typeof(PDFImageXObject), "Resource should be an Image XObject");
-            AssertPngImage(doc.SharedResources[0] as PDFImageXObject,true, false);
+            AssertPngImage(doc.SharedResources[0] as PDFImageXObject,true, false, precompressed: true);
         }
     }
 }

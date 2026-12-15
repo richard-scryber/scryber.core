@@ -173,11 +173,9 @@ namespace Scryber.Core.UnitTests.Imaging
                 imagePathExist = System.IO.File.Exists(imagePath);
             }
 
-            //Use SixLabours to load the image however you need (in this case just from a path)
-            SixLabors.ImageSharp.Image image = SixLabors.ImageSharp.Image.Load(imagePath);
-
-            //Convert the SixLabours image to PDFImageData.
-            Scryber.Imaging.PDFImageDataBase pdfImageDataBase = Scryber.Imaging.ImageFactoryBase.GetImageDataForImage(image, imagePath);
+            //Read the image into PDF image data (here from a path), ready to bind.
+            var pdfImageDataBase = (Scryber.Imaging.PDFImageDataBase)Scryber.Imaging.ImageReader.Create()
+                .ReadData(imagePath, System.IO.File.ReadAllBytes(imagePath), false);
 
             // myImage4 myImage5 myImage6
             var model = new

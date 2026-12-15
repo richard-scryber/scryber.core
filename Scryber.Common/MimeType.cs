@@ -229,6 +229,8 @@ namespace Scryber
 
 		public static readonly MimeType TiffImage = "image/tiff";
 
+		public static readonly MimeType WebPImage = "image/webp";
+
 		public static readonly MimeType SvgImage = "image/svg+xml";
 
 		public static readonly MimeType Markdown = "text/markdown";

@@ -129,7 +129,8 @@ namespace Scryber.Core.UnitTests.Html
                         
                         AssertGroupImage(img);
                         Assert.AreEqual(img.Source.ToLower(), path.ToLower(), "Image source was expected to be " + path);
-                        AssertPngImage(img, true, true);
+                        //group.png is RGBA but fully opaque, so no soft mask is written for it.
+                        AssertPngImage(img, false, true);
                     }
 
                 }
@@ -243,7 +244,8 @@ namespace Scryber.Core.UnitTests.Html
                         
                         AssertGroupImage(img);
                         Assert.AreEqual( System.IO.Path.GetFullPath(project + path).ToLower(), img.Source.ToLower(), "Image source was expected to be " + path);
-                        AssertPngImage(img, true, true);
+                        //group.png is RGBA but fully opaque, so no soft mask is written for it.
+                        AssertPngImage(img, false, true);
                     }
 
                 }
@@ -361,7 +363,8 @@ namespace Scryber.Core.UnitTests.Html
                         
                         AssertGroupImage(img);
                         Assert.AreEqual( System.IO.Path.GetFullPath(project + path).ToLower(), img.Source.ToLower(), "Image source was expected to be " + path);
-                        AssertPngImage(img, true, true);
+                        //group.png is RGBA but fully opaque, so no soft mask is written for it.
+                        AssertPngImage(img, false, true);
                     }
 
                 }

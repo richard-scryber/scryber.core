@@ -7,7 +7,6 @@ using Scryber.Components;
 using Scryber.PDF.Native;
 using Scryber.Drawing;
 using Scryber.Styles;
-using SixLabors.ImageSharp.Advanced;
 
 namespace Scryber.PDF
 {

@@ -259,7 +259,6 @@ Scryber.Core still works as it always has, and will continue to be maintained an
     <Compile Remove="Data\SqlProviderCommand.cs" />
     <None Remove="Scryber.Styles" />
     <None Remove="Teronis.MSBuild.Packaging.ProjectBuildInPackage" />
-    <None Remove="SixLabors.ImageSharp" />
     <None Remove="Options\" />
   </ItemGroup>
 
@@ -285,7 +284,6 @@ Scryber.Core still works as it always has, and will continue to be maintained an
     <ProjectReference Include="..\Scryber.Imaging\Scryber.Imaging.csproj" PrivateAssets="all">
         <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
         <IncludeAssets>Scryber.Imaging.dll</IncludeAssets>
-        <IncludeAssets>SixLabors.ImageSharp.dll</IncludeAssets>
     </ProjectReference>
     <ProjectReference Include="..\Scryber.Common\Scryber.Common.csproj">
         <ReferenceOutputAssembly>true</ReferenceOutputAssembly>
@@ -305,8 +303,10 @@ Scryber.Core still works as it always has, and will continue to be maintained an
     <PackageReference Include="Microsoft.Extensions.Configuration.Binder" />
     <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="Scryber.Core.OpenType" />
+    <!-- Scryber.Imaging is bundled into this package privately, so its own package dependencies
+         do not reach the nuspec. TFM.Imaging is referenced here so the package depends on it. -->
+    <PackageReference Include="TFM.Imaging" />
     <PackageReference Include="System.Resources.Extensions" />
-    <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="HtmlAgilityPack" />
   </ItemGroup>
   <ItemGroup>

@@ -40,7 +40,7 @@ namespace Scryber.Core.UnitTests.Imaging
         private const int GroupWPixel = 396;
         private const int GroupHPixel = 342;
         private const int GroupBitsPerColor = 8;
-        private const int GroupColorsPerSample = 3*8;
+        private const int GroupComponents = 3;
         private const ColorSpace GroupColorSpace = ColorSpace.RGB;
         private static readonly Unit GroupDisplayWidth = new Unit(2.75, PageUnits.Inches);
         private static readonly Unit GroupDisplayHeight = new Unit(2.375, PageUnits.Inches);
@@ -64,7 +64,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(GroupDisplayHeight, data.DisplayHeight, "Heights did not match in the Group.png image");
             Assert.AreEqual(GroupDisplayWidth, data.DisplayWidth, "Widths did not match in the Group.png image");
             Assert.AreEqual(GroupColorSpace, data.ColorSpace, "The color spaces did not match in the Group.png image");
-            Assert.AreEqual(GroupColorsPerSample, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.png image");
+            Assert.AreEqual(GroupComponents, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.png image");
             Assert.AreEqual(GroupBitsPerColor,data.BitsPerColor, "Expected Bits per pixel did not match in the Group.png image");
             Assert.AreEqual(GroupHPixel, data.PixelHeight, "Expected Pixel Heights did not match in the Group.png image");
             Assert.AreEqual(GroupWPixel, data.PixelWidth, "Expected pixel widths did not match in the Group.png image");
@@ -93,7 +93,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(GroupDisplayHeight, data.DisplayHeight, "Heights did not match in the Group.jpg image");
             Assert.AreEqual(GroupDisplayWidth, data.DisplayWidth, "Widths did not match in the Group.jpg image");
             Assert.AreEqual(GroupColorSpace, data.ColorSpace, "The color spaces did not match in the Group.jpg image");
-            Assert.AreEqual(GroupColorsPerSample, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.jpg image");
+            Assert.AreEqual(GroupComponents, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.jpg image");
             Assert.AreEqual(GroupBitsPerColor,data.BitsPerColor, "Expected Bits per pixel did not match in the Group.jpg image");
             Assert.AreEqual(GroupHPixel, data.PixelHeight, "Expected Pixel Heights did not match in the Group.jpg image");
             Assert.AreEqual(GroupWPixel, data.PixelWidth, "Expected pixel widths did not match in the Group.jpg image");
@@ -138,7 +138,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(GroupDisplayHeight, data.DisplayHeight, "Heights did not match in the Group.png image");
             Assert.AreEqual(GroupDisplayWidth, data.DisplayWidth, "Widths did not match in the Group.png image");
             Assert.AreEqual(GroupColorSpace, data.ColorSpace, "The color spaces did not match in the Group.png image");
-            Assert.AreEqual(GroupColorsPerSample, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.png image");
+            Assert.AreEqual(GroupComponents, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.png image");
             Assert.AreEqual(GroupBitsPerColor,data.BitsPerColor, "Expected Bits per pixel did not match in the Group.png image");
             Assert.AreEqual(GroupHPixel, data.PixelHeight, "Expected Pixel Heights did not match in the Group.png image");
             Assert.AreEqual(GroupWPixel, data.PixelWidth, "Expected pixel widths did not match in the Group.png image");
@@ -175,7 +175,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(GroupDisplayHeight, data.DisplayHeight, "Heights did not match in the Group.jpg image");
             Assert.AreEqual(GroupDisplayWidth, data.DisplayWidth, "Widths did not match in the Group.jpg image");
             Assert.AreEqual(GroupColorSpace, data.ColorSpace, "The color spaces did not match in the Group.jpg image");
-            Assert.AreEqual(GroupColorsPerSample, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.jpg image");
+            Assert.AreEqual(GroupComponents, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.jpg image");
             Assert.AreEqual(GroupBitsPerColor,data.BitsPerColor, "Expected Bits per pixel did not match in the Group.jpg image");
             Assert.AreEqual(GroupHPixel, data.PixelHeight, "Expected Pixel Heights did not match in the Group.jpg image");
             Assert.AreEqual(GroupWPixel, data.PixelWidth, "Expected pixel widths did not match in the Group.jpg image");
@@ -244,7 +244,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(GroupDisplayHeight, data.DisplayHeight, "Heights did not match in the Group.png image");
             Assert.AreEqual(GroupDisplayWidth, data.DisplayWidth, "Widths did not match in the Group.png image");
             Assert.AreEqual(GroupColorSpace, data.ColorSpace, "The color spaces did not match in the Group.png image");
-            Assert.AreEqual(GroupColorsPerSample, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.png image");
+            Assert.AreEqual(GroupComponents, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.png image");
             Assert.AreEqual(GroupBitsPerColor,data.BitsPerColor, "Expected Bits per pixel did not match in the Group.png image");
             Assert.AreEqual(GroupHPixel, data.PixelHeight, "Expected Pixel Heights did not match in the Group.png image");
             Assert.AreEqual(GroupWPixel, data.PixelWidth, "Expected pixel widths did not match in the Group.png image");
@@ -273,7 +273,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(GroupDisplayHeight, data.DisplayHeight, "Heights did not match in the Group.tiff image");
             Assert.AreEqual(GroupDisplayWidth, data.DisplayWidth, "Widths did not match in the Group.tiff image");
             Assert.AreEqual(GroupColorSpace, data.ColorSpace, "The color spaces did not match in the Group.tiff image");
-            Assert.AreEqual(GroupColorsPerSample, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.tiff image");
+            Assert.AreEqual(GroupComponents, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.tiff image");
             Assert.AreEqual(GroupBitsPerColor,data.BitsPerColor, "Expected Bits per pixel did not match in the Group.tiff image");
             Assert.AreEqual(GroupHPixel, data.PixelHeight, "Expected Pixel Heights did not match in the Group.tiff image");
             Assert.AreEqual(GroupWPixel, data.PixelWidth, "Expected pixel widths did not match in the Group.tiff image");
@@ -312,7 +312,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(GroupDisplayHeight, data.DisplayHeight, "Heights did not match in the Group.tiff image");
             Assert.AreEqual(GroupDisplayWidth, data.DisplayWidth, "Widths did not match in the Group.tiff image");
             Assert.AreEqual(GroupColorSpace, data.ColorSpace, "The color spaces did not match in the Group.tiff image");
-            Assert.AreEqual(GroupColorsPerSample, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.tiff image");
+            Assert.AreEqual(GroupComponents, data.ColorsPerSample, "Expected Colours per sample did not match in the Group.tiff image");
             Assert.AreEqual(GroupBitsPerColor,data.BitsPerColor, "Expected Bits per pixel did not match in the Group.tiff image");
             Assert.AreEqual(GroupHPixel, data.PixelHeight, "Expected Pixel Heights did not match in the Group.tiff image");
             Assert.AreEqual(GroupWPixel, data.PixelWidth, "Expected pixel widths did not match in the Group.tiff image");
@@ -1086,7 +1086,7 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(imgSizeX, image.PixelWidth);
             Assert.AreEqual(imgSizeY, image.PixelHeight);
             Assert.AreEqual(bitsPerColor, image.BitsPerColor);
-            Assert.AreEqual(bitsPerPixel, image.ColorsPerSample);
+            Assert.AreEqual(bitsPerPixel, image.BitsPerColor * image.ColorsPerSample);
             Assert.AreEqual(resolutionX, image.HorizontalResolution);
             Assert.AreEqual(resolutionY, image.VerticalResolution);
 
@@ -1125,9 +1125,44 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.AreEqual(resolutionX, image.HorizontalResolution);
             Assert.AreEqual(resolutionY, image.VerticalResolution);
 
-            
+
         }
 
-        
+        //ImageReader (and DataImage, which uses it) takes raw bytes in any format TFM.Imaging decodes,
+        //BMP included. The <img> factories do not match .bmp, so this is the way BMP comes in.
+        [TestMethod]
+        [DataRow("landscape24.bmp", 80, 54, ColorSpace.RGB, 3, false, "/DeviceRGB")]
+        [DataRow("logo32_alpha.bmp", 64, 64, ColorSpace.RGB, 3, true, "/SMask")]
+        [DataRow("group8.bmp", 99, 86, ColorSpace.Custom, 1, false, "/Indexed")]
+        public void ImageReader_ReadsBmp(string file, int width, int height, ColorSpace colorSpace, int colorsPerSample, bool hasAlpha, string inPdf)
+        {
+            var path = DocStreams.AssertGetTemplatePath("HTML/Images/" + file);
+
+            PDFImageDataBase data;
+            using (var stream = IO.File.OpenRead(path))
+                data = (PDFImageDataBase)ImageReader.Create().ReadStream(path, stream, false);
+
+            Assert.AreEqual(width, data.PixelWidth);
+            Assert.AreEqual(height, data.PixelHeight);
+            Assert.AreEqual(colorSpace, data.ColorSpace);
+            Assert.AreEqual(8, data.BitsPerColor);
+            Assert.AreEqual(colorsPerSample, data.ColorsPerSample);
+            Assert.AreEqual(hasAlpha, data.HasAlpha);
+
+            //Pillow writes 96 dpi as 3780 pixels per metre.
+            Assert.AreEqual(96, data.HorizontalResolution);
+            Assert.AreEqual(96, data.VerticalResolution);
+
+            var doc = new Document();
+            var page = new Page();
+            doc.Pages.Add(page);
+            page.Contents.Add(new Image() { Data = data });
+
+            using var output = new IO.MemoryStream();
+            doc.SaveAsPDF(output);
+            var pdf = System.Text.Encoding.Latin1.GetString(output.ToArray());
+            Assert.IsTrue(pdf.Contains("/Subtype /Image"), "Expected an image XObject in the PDF");
+            Assert.IsTrue(pdf.Contains(inPdf), "Expected " + inPdf + " in the PDF");
+        }
     }
 }

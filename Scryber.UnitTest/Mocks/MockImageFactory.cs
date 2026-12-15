@@ -11,12 +11,12 @@ namespace Scryber.UnitTests.Mocks
 
         public ImageData LoadImageData(IDocument document, IComponent owner, byte[] data, MimeType type)
         {
-            throw new NotSupportedException("Implement the image loading from SixLabors Image library");
+            throw new NotSupportedException("The mock image factory does not load images.");
         }
 
         public ImageData LoadImageData(IDocument document, IComponent owner, string path)
         {
-            throw new NotSupportedException("Implement the image loading from SixLabors Image library");
+            throw new NotSupportedException("The mock image factory does not load images.");
             
         }
     }
