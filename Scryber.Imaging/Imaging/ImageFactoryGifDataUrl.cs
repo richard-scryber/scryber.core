@@ -4,7 +4,6 @@ using System.Net.NetworkInformation;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Scryber.Drawing;
-using SixLabors.ImageSharp;
 
 namespace Scryber.Imaging
 {

@@ -1,13 +1,7 @@
 ﻿using System;
-using System.Runtime.CompilerServices;
 using Scryber.Drawing;
 using Scryber.PDF;
 using Scryber.PDF.Native;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Advanced;
-using SixLabors.ImageSharp.Metadata;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp.Processing;
 
 namespace Scryber.Imaging
 {
@@ -24,26 +18,60 @@ namespace Scryber.Imaging
         public long AlphaDataLength { get; protected set; }
         
         
-        public PDFImageDataBase(SixLabors.ImageSharp.Image img, string source)
-            : base(source, img.Width, img.Height)
-        {
-        }
-
         public PDFImageDataBase(string source, int width, int height)
             : base(source, width, height)
         {
 
         }
         
-        protected virtual void InitPixelData(bool hasAlpha, ColorSpace color, int bitsPerColor, int colorsPerSample, double horizResolution, double vertResolution, PixelResolutionUnit resolutionUnits)
+        /// <summary>
+        /// The resolution an image that declares none has always had here (the 96 ImageSharp,
+        /// the previous decoder, reported). Kept so that an image's natural size, and so the
+        /// layout of existing documents, does not change.
+        /// </summary>
+        private const int UndeclaredResolution = 96;
+
+        /// <summary>
+        /// Sets the pixel format and the resolution from an image decoded by TFM.Imaging, with the
+        /// same results as earlier versions: an image that declares no resolution is 96 pixels
+        /// per inch, a declared aspect ratio (a pixel shape with no size) keeps its numbers, except
+        /// that a JPEG's ratio of 1 is 72 as the JPEG reader always took it, and centimetres are
+        /// converted to inches.
+        /// </summary>
+        protected void InitPixelData(bool hasAlpha, ColorSpace color, int bitsPerColor, int colorsPerSample, TFM.Imaging.Resolution resolution, TFM.Imaging.ImageFormat source)
         {
             this.ColorSpace = color;
             this.HasAlpha = hasAlpha;
             this.BitsPerColor = bitsPerColor;
             this.ColorsPerSample = colorsPerSample;
-            this.HorizontalResolution = GetResolution(horizResolution, resolutionUnits);
-            this.VerticalResolution = GetResolution(vertResolution, resolutionUnits);
 
+            if (resolution.Horizontal <= 0 || resolution.Vertical <= 0)
+            {
+                this.HorizontalResolution = UndeclaredResolution;
+                this.VerticalResolution = UndeclaredResolution;
+                return;
+            }
+
+            if (resolution.Unit == TFM.Imaging.ResolutionUnit.AspectRatio)
+            {
+                //Only a pixel shape, no size. For a JPEG a ratio of 1 (square pixels, the usual
+                //case) has always meant 72 pixels per inch; for other formats, and other ratios,
+                //the numbers have always been used as they are.
+                bool jpeg = source == TFM.Imaging.ImageFormat.Jpeg;
+                this.HorizontalResolution = AspectToResolution(resolution.Horizontal, jpeg);
+                this.VerticalResolution = AspectToResolution(resolution.Vertical, jpeg);
+                return;
+            }
+
+            double scale = resolution.Unit == TFM.Imaging.ResolutionUnit.PixelsPerCentimetre ? 2.54 : 1.0;
+            this.HorizontalResolution = (int)Math.Round(resolution.Horizontal * scale);
+            this.VerticalResolution = (int)Math.Round(resolution.Vertical * scale);
+        }
+
+        private static int AspectToResolution(double value, bool jpeg)
+        {
+            int rounded = (int)Math.Round(value);
+            return jpeg && rounded == 1 ? 72 : rounded;
         }
 
         /// <summary>
@@ -57,22 +85,6 @@ namespace Scryber.Imaging
         {
             this.HasAlpha = hasAlpha;
             this.ColorSpace = colorSpace;
-        }
-
-        private int GetResolution(double res, PixelResolutionUnit units)
-        {
-            switch (units)
-            {
-                case PixelResolutionUnit.PixelsPerCentimeter:
-                    return (int) Math.Round(res * 2.54);
-                case PixelResolutionUnit.PixelsPerInch:
-                    return (int) Math.Round(res);
-                case PixelResolutionUnit.PixelsPerMeter:
-                    return (int) Math.Round(((res * 2.54) / 100.0));
-                case PixelResolutionUnit.AspectRatio:
-                default:
-                    return (int) Math.Round(res);
-            }
         }
 
         public override PDFObjectRef Render(PDFName name, IStreamFilter[] filters, ContextBase context, PDFWriter writer)
@@ -337,6 +349,10 @@ namespace Scryber.Imaging
         {
             if (null == filters || filters.Length == 0)
                 return false;
+            else if (this.IsPrecompressedData)
+                //Data written as it was encoded (a JPEG, or a PNG's zlib stream) always needs its
+                //filter named, even though nothing was compressed here and the lengths match.
+                return true;
             else if (filters.Length == 1 && filters[0].FilterName == PDFDeflateStreamFilter.DefaultFilterName)
                 return dataLength != filteredLength;
             else

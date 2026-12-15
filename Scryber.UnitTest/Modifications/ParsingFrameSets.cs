@@ -554,9 +554,11 @@ public class ParsingFrameSets_Test
         const int startIndex = 0;
         const int pageCount = 21;
 
-        PDFObjectRef firstPageRef = new PDFObjectRef(1350, 0);
-        PDFObjectRef penultimatePageRef = new PDFObjectRef(1370, 0);
-        PDFObjectRef lastPageRef = new PDFObjectRef(1371, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstPageRef = new PDFObjectRef(1349, 0);
+        PDFObjectRef penultimatePageRef = new PDFObjectRef(1369, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef lastPageRef = new PDFObjectRef(1370, 0);
         
         var src = "<html>" +
                   "<head>" +
@@ -661,11 +663,13 @@ public class ParsingFrameSets_Test
         const int startIndex = 0;
         const int pageCount = 21;
 
-        PDFObjectRef firstPageRef = new PDFObjectRef(1359, 0);
-        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1379, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstPageRef = new PDFObjectRef(1358, 0);
+        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1378, 0);
 
-        PDFObjectRef firstLastPageRef = new PDFObjectRef(1380, 0);
-        PDFObjectRef lastLastPageRef = new PDFObjectRef(1381, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstLastPageRef = new PDFObjectRef(1379, 0);
+        PDFObjectRef lastLastPageRef = new PDFObjectRef(1380, 0);
         
         var src = "<html xmlns='http://www.w3.org/1999/xhtml'>" +
                   "<head>" +
@@ -796,14 +800,17 @@ public class ParsingFrameSets_Test
         const int lastSetStart = 130;
         const int lastSetCount = 11;
 
-        PDFObjectRef firstPageRef = new PDFObjectRef(1359, 0);
-        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1379, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstPageRef = new PDFObjectRef(1358, 0);
+        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1378, 0);
 
-        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1380, 0);
-        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1381, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1379, 0);
+        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1380, 0);
         
-        PDFObjectRef first2ndSectionPageRef = new PDFObjectRef(1382, 0);
-        PDFObjectRef last2ndSectionPageRef = new PDFObjectRef(1392, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef first2ndSectionPageRef = new PDFObjectRef(1381, 0);
+        PDFObjectRef last2ndSectionPageRef = new PDFObjectRef(1391, 0);
         
         var src = "<html xmlns='http://www.w3.org/1999/xhtml'>" +
                   "<head>" +
@@ -961,15 +968,18 @@ public class ParsingFrameSets_Test
         const int lastSetStart = 130;
         const int lastSetCount = 11;
 
-        PDFObjectRef firstPageRef = new PDFObjectRef(1353, 0);
-        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1373, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstPageRef = new PDFObjectRef(1352, 0);
+        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1372, 0);
 
-        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1374, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1373, 0);
         
-        PDFObjectRef first2ndSectionPageRef = new PDFObjectRef(1375, 0);
-        PDFObjectRef last2ndSectionPageRef = new PDFObjectRef(1385, 0);
+        PDFObjectRef first2ndSectionPageRef = new PDFObjectRef(1374, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef last2ndSectionPageRef = new PDFObjectRef(1384, 0);
         
-        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1386, 0);
+        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1385, 0);
         
         var src = "<html xmlns='http://www.w3.org/1999/xhtml'>" +
                   "<head>" +
@@ -1130,15 +1140,18 @@ public class ParsingFrameSets_Test
         const int lastSetStart = 137;
         const int lastSetCount = 4;
 
-        PDFObjectRef firstPageRef = new PDFObjectRef(1353, 0);
-        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1357, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstPageRef = new PDFObjectRef(1352, 0);
+        PDFObjectRef lastFirstPageRef = new PDFObjectRef(1356, 0);
 
-        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1358, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef firstTemplatePageRef = new PDFObjectRef(1357, 0);
         
-        PDFObjectRef first2ndSectionPageRef = new PDFObjectRef(1359, 0);
-        PDFObjectRef last2ndSectionPageRef = new PDFObjectRef(1362, 0);
+        PDFObjectRef first2ndSectionPageRef = new PDFObjectRef(1358, 0);
+        //One less than before TFM.Imaging: the template's fully opaque group.png no longer gets a soft mask object.
+        PDFObjectRef last2ndSectionPageRef = new PDFObjectRef(1361, 0);
         
-        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1363, 0);
+        PDFObjectRef lastTemplatePageRef = new PDFObjectRef(1362, 0);
         
         var src = "<html xmlns='http://www.w3.org/1999/xhtml'>" +
                   "<head>" +

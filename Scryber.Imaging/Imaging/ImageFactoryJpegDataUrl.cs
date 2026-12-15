@@ -6,7 +6,6 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Scryber.Drawing;
 using Scryber.OpenType;
-using SixLabors.ImageSharp;
 
 namespace Scryber.Imaging
 {

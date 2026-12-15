@@ -1,22 +1,19 @@
-﻿using System;
-using System.IO;
-using System.Threading.Tasks;
+﻿using System.IO;
 using System.Text.RegularExpressions;
 using Scryber.Drawing;
-using Scryber.Imaging.Formatted;
-using SixLabors.ImageSharp.PixelFormats;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats;
-using SixLabors.ImageSharp.Formats.Gif;
 
 namespace Scryber.Imaging
 {
+    /// <summary>
+    /// Loads GIF images with TFM.Imaging: the first frame, as an /Indexed palette image packed at
+    /// the smallest bit depth that holds its colours, with the transparent colour as a /Mask key.
+    /// </summary>
     public class ImageFactoryGif : ImageFactoryBase, IPDFImageDataFactory
     {
         private static readonly Regex GifMatch = new Regex("\\.(gif)?\\s*$", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled);
         private static readonly string GifName = "Gif Image factory";
         private static readonly bool GifShouldCache = true;
-        
+
         public ImageFactoryGif()
             :this(GifMatch, GifName, GifShouldCache)
         {
@@ -30,55 +27,13 @@ namespace Scryber.Imaging
 
         protected override ImageData DoLoadRawImageData(IDocument document, IComponent owner, byte[] rawData, MimeType type)
         {
-            var span = new ReadOnlySpan<byte>(rawData);
-            var img = Image.Load(span);
-            var meta = img.Metadata.GetFormatMetadata(GifFormat.Instance);
-
-            ImageData data = null;
-
-            if (null != meta)
-            {
-                
-                const bool hasAlpha = true;
-                const ColorSpace colorSpace = ColorSpace.RGB;
-                const int bitDepth = 8;
-                var name = document.GetIncrementID(ObjectTypes.ImageData) + ".gif";
-                
-                data = GetImageDataForImage(ImageFormat.Gif, img, name, bitDepth, hasAlpha, colorSpace);
-            }
-            else
-            {
-                if (document.ConformanceMode == ParserConformanceMode.Strict)
-                    throw new PDFDataException(
-                        "The format of the raw image data was expected to be GIF@");
-                
-                document.TraceLog.Add(TraceLevel.Error,"Image", "The format of the raw image data was expected to be GIF");
-            }
-
-            return data;
+            var name = document.GetIncrementID(ObjectTypes.ImageData) + ".gif";
+            return DecodeImageData(rawData, name);
         }
 
         protected override ImageData DoDecodeImageData(Stream stream, IDocument document, IComponent owner, string path)
         {
-            var img = Image.Load(stream);
-            var meta = img.Metadata.GetFormatMetadata(GifFormat.Instance);
-
-            ImageData data = null;
-
-            if (null != meta)
-            {
-                
-                const bool hasAlpha = true;
-                const ColorSpace colorSpace = ColorSpace.RGB;
-                const int bitDepth = 8;
-                
-                data = GetImageDataForImage(ImageFormat.Gif, img, path, bitDepth, hasAlpha, colorSpace);
-            }
-
-
-
-            return data;
+            return DecodeImageData(ReadToEnd(stream), path);
         }
     }
-    
 }

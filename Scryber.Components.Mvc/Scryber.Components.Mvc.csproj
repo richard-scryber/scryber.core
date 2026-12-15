@@ -159,7 +159,6 @@ Contain fill style for background images.
     <PackageReference Include="HtmlAgilityPack" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Core" />
     <PackageReference Include="Microsoft.AspNetCore.Mvc.ViewFeatures" />
-    <PackageReference Include="SixLabors.ImageSharp" />
     <PackageReference Include="Scryber.Core" />
     <PackageReference Include="System.Security.Cryptography.Xml" />
   </ItemGroup>
@@ -175,7 +174,6 @@ Contain fill style for background images.
       
   <ItemGroup>
     <None Remove="Scryber.Core" />
-    <None Remove="SixLabors.ImageSharp" />
   </ItemGroup>
   <ItemGroup>
       <None Include="../README.nuget.md" Pack="true" PackagePath="\">

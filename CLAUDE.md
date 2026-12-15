@@ -1645,10 +1645,10 @@ Scryber follows a multi-stage pipeline architecture with clear separation of con
    - XPath-like data path navigation
 
 6. **Scryber.Imaging** - Image loading and processing
-   - Format-specific factories for JPEG, PNG, GIF, TIFF
+   - Format-specific factories for JPEG, PNG, GIF, TIFF, WebP
    - Data URL support for embedded base64 images
-   - Uses SixLabors.ImageSharp for image processing
-   - Optimized image data conversion for PDF inclusion
+   - Decodes with TFM.Imaging (pure managed, no native code); images keep their own colour model and bit depth in the PDF
+   - JPEG, plain PNG and single-strip CCITT TIFF are embedded in their original encoding
 
 7. **Scryber.Components** - Main PDF generation engine
    - Orchestrates all subsystems to produce PDF output
@@ -2128,11 +2128,11 @@ Recommended Unicode fonts:
 
 ## Image Handling
 
-- **Formats**: JPEG, PNG, GIF, TIFF
+- **Formats**: JPEG, PNG, GIF, TIFF, WebP (decoded by TFM.Imaging)
 - **Data URLs**: `src="data:image/..."` for embedded images
 - **Remote Loading**: Async HTTP requests
-- **Color Formats**: RGB24, RGBA32, ARGB32, BGR24
-- **Optimization**: JPEG pass-through (no re-encoding)
+- **Colour**: written as decoded: DeviceGray, DeviceRGB, DeviceCMYK or an Indexed palette, at the image's own bit depth; alpha as a soft mask only when some pixel is not opaque, single-colour transparency as a /Mask colour key
+- **Optimization**: JPEG, plain PNG (FlateDecode with PNG predictors) and single-strip CCITT TIFF are embedded as they are, with no re-encoding
 
 ## WASM Compatibility
 

@@ -29,7 +29,7 @@ Scryber.Core is a .NET PDF generation engine that transforms HTML/XML templates 
 ### Technology Stack
 - **.NET Multi-targeting**: net6.0, net8.0, net9.0, netstandard2.0
 - **HTML Parsing**: HtmlAgilityPack for loose HTML, System.Xml for strict XHTML
-- **Image Processing**: SixLabors.ImageSharp
+- **Image Processing**: TFM.Imaging (pure managed decoding)
 - **Font Support**: Custom OpenType parser (Scryber.Core.OpenType)
 - **Expression Engine**: Custom expression parser and evaluator
 - **PDF Generation**: Direct PDF structure writing (no dependencies on external PDF libraries)
@@ -274,13 +274,12 @@ Result written to component property
 - `ImageFactoryList`: Manages registered image factories
 - `ImageFactoryJpeg`, `ImageFactoryPng`, etc.: Format-specific factories
 - `PDFImageData`: Abstract base for image data
-- `PDFImageJpegData`: JPEG passthrough (no re-encoding)
-- `PDFImageSharpRGB24Data`, `PDFImageSharpRGBA32Data`: Color format converters
+- `PDFDecodedImageData`: writes any decoded image in its own colour space and depth, or its original encoding
 
 **Design Notes**:
-- Uses SixLabors.ImageSharp for decoding
-- JPEG images passed through without re-encoding
-- Other formats converted to RGB24 or RGBA32 for PDF
+- Uses TFM.Imaging for decoding
+- JPEG, plain PNG and single-strip CCITT TIFF passed through without re-encoding
+- Other formats keep their own colour model and bit depth (grey, RGB, CMYK, indexed)
 - Supports data URLs: `data:image/png;base64,...`
 
 #### Scryber.Components
