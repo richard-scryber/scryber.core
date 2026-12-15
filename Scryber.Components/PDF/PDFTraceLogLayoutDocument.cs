@@ -150,6 +150,10 @@ namespace Scryber.PDF
 
                 foreach (KeyValuePair<PDFName, IPDFFileObject> item in this.ExistingCatalog)
                 {
+                    //already written by WriteCatalog
+                    if (item.Key.Value == "Type" || (item.Key.Value == "Extensions" && this.CatalogExtensionsWritten))
+                        continue;
+
                     if (item.Key.Value == "Pages")
                     {
                         //PDFObjectRef pages = this.OutputAllPages

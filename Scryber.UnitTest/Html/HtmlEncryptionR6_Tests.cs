@@ -382,5 +382,109 @@ namespace Scryber.Core.UnitTests.Html
             Assert.IsNotNull(AuthenticateOwner("владелец", Hex("O"), Hex("OE"), Hex("U")), "The Cyrillic owner password opens it");
             Assert.IsFalse(text.Contains("пароль"), "The password is not in the file");
         }
+
+        [TestMethod]
+        public void EncryptionR6_13_AppendedTraceLog_IsEncryptedWithTheSameKey()
+        {
+            var html = "<html xmlns='http://www.w3.org/1999/xhtml'><head><title>Logged</title></head><body><p>Encrypted with log</p></body></html>";
+
+            foreach (var type in new[] { SecurityType.Standard256BitAES, SecurityType.Standard128Bit })
+            {
+                var text = Render(html, doc =>
+                {
+                    doc.AppendTraceLog = true;
+                    doc.RenderOptions.Compression = OutputCompressionType.None;
+                    doc.RenderOptions.Permissions.Type = type;
+                    doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("owner-pw", "user-pw");
+                });
+
+                //one encryption dictionary, and both the original and the update's trailer point to it
+                Assert.AreEqual(1, Regex.Matches(text, @"/Filter\s*/Standard").Count, type + ": one encryption dictionary");
+                var encrypts = Regex.Matches(text, @"/Encrypt\s+(\d+ \d+) R").Select(m => m.Groups[1].Value).ToArray();
+                Assert.AreEqual(2, encrypts.Length, type + ": two trailers");
+                Assert.AreEqual(encrypts[0], encrypts[1], type + ": the update keeps the original encryption");
+                Assert.AreEqual(2, Regex.Matches(text, @"startxref").Count, type + ": the log is an update");
+
+                //the last trailer's size is one more than the highest object number
+                int maxObject = Regex.Matches(text, @"(?m)^(\d+) 0 obj").Select(m => int.Parse(m.Groups[1].Value)).Max();
+                var sizes = Regex.Matches(text, @"/Size\s+(\d+)").Select(m => int.Parse(m.Groups[1].Value)).ToArray();
+                Assert.AreEqual(maxObject + 1, sizes[sizes.Length - 1], type + ": trailer /Size");
+
+                if (type == SecurityType.Standard256BitAES)
+                {
+                    var body = EncryptDictionary(text);
+                    string Hex(string name) => Regex.Match(body, "/" + name + @"\s*<([0-9A-Fa-f]+)>").Groups[1].Value.ToLowerInvariant();
+                    var key = AuthenticateUser("user-pw", Hex("U"), Hex("UE"));
+                    Assert.IsNotNull(key, "The user password still opens it");
+
+                    //every stream, including the log pages, is whole AES blocks and decrypts with the one key
+                    var pdf = Encoding.Latin1.GetBytes(text);
+                    int streams = 0;
+                    foreach (Match stream in Regex.Matches(text, @"/Length\s+(?<len>\d+)[^>]*>>\s*stream\r?\n", RegexOptions.Singleline))
+                    {
+                        int length = int.Parse(stream.Groups["len"].Value);
+                        var data = pdf.Skip(stream.Index + stream.Length).Take(length).ToArray();
+                        AESCipher.DecryptCBC(key, data.Take(16).ToArray(), data.Skip(16).ToArray(), true);
+                        streams++;
+                    }
+                    Assert.IsTrue(streams > 2, "The document and the log pages have streams");
+                }
+            }
+        }
+
+        private static Exception RenderWithPrepended(byte[] existing, Action<Document> configure)
+        {
+            using (var source = new MemoryStream(existing))
+            using (var doc = Document.ParseDocument(new StringReader("<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Added</p></body></html>"), ParseSourceType.DynamicContent))
+            using (var ms = new MemoryStream())
+            {
+                doc.PrependedFile = Scryber.PDF.Native.PDFFile.Load(source, new Scryber.Logging.DoNothingTraceLog(TraceRecordLevel.Off));
+                configure?.Invoke(doc);
+                try
+                {
+                    doc.SaveAsPDF(ms);
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    return ex;
+                }
+            }
+        }
+
+        private static string AllMessages(Exception ex)
+        {
+            var sb = new StringBuilder();
+            for (var e = ex; null != e; e = e.InnerException)
+                sb.Append(e.Message).Append(" | ");
+            return sb.ToString();
+        }
+
+        [TestMethod]
+        public void EncryptionR6_14_EncryptedOrMixedUpdates_AreClearErrors()
+        {
+            var plain = Encoding.Latin1.GetBytes(Render("<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Plain</p></body></html>", null));
+            var encrypted = Encoding.Latin1.GetBytes(Render("<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Secret</p></body></html>",
+                doc => doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("other-owner", "other-user")));
+
+            //control: adding to a plain file still works
+            Assert.IsNull(RenderWithPrepended(plain, null), "A plain file can be added to");
+
+            //adding to an encrypted file, without a password
+            var ex = RenderWithPrepended(encrypted, null);
+            Assert.IsNotNull(ex, "An encrypted file cannot be added to");
+            StringAssert.Contains(AllMessages(ex), "is encrypted (password protected)");
+
+            //adding to an encrypted file, with our own password - still not ours, so still an error
+            ex = RenderWithPrepended(encrypted, doc => doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("owner-pw", "user-pw"));
+            Assert.IsNotNull(ex, "Another encrypted file cannot be added to with a new password");
+            StringAssert.Contains(AllMessages(ex), "is encrypted (password protected)");
+            Assert.IsFalse(AllMessages(ex).Contains("owner-pw"), "No password in the error");
+
+            //adding a password to an update of a plain file
+            ex = RenderWithPrepended(plain, doc => doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("owner-pw", "user-pw"));
+            Assert.IsNotNull(ex, "Encryption cannot be added in an update");
+            StringAssert.Contains(AllMessages(ex), "not encrypted");
+        }
     }
 }

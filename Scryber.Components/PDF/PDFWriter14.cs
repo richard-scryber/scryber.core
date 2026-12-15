@@ -215,6 +215,8 @@ namespace Scryber.PDF
             
             if (null != orig)
             {
+                this.ValidateExistingFile(orig);
+
                 if (copytoDestination)
                     orig.WriteTo(this.BaseStream);
 
@@ -231,6 +233,20 @@ namespace Scryber.PDF
             }
             
             
+        }
+
+        #endregion
+
+        #region protected virtual void ValidateExistingFile(PDFFile orig)
+
+        /// <summary>
+        /// Checks that the existing file can be updated by this writer. An encrypted file cannot be updated without its key,
+        /// which the engine does not read, so it is a clear error rather than a broken file.
+        /// </summary>
+        protected virtual void ValidateExistingFile(PDFFile orig)
+        {
+            if (orig.IsEncrypted)
+                throw new PDFException("The existing PDF file being added to is encrypted (password protected), and the engine cannot read or update encrypted PDF files. Use a copy of the file without a password.");
         }
 
         #endregion
@@ -406,7 +422,8 @@ namespace Scryber.PDF
             this.BaseStream.Write(Constants.StartName);
             this.BaseStream.Write("Size");
             this.BaseStream.Write(Constants.WhiteSpace);
-            this.BaseStream.WriteLine(this.XRefTable.ReferenceCount.ToString());
+            //one more than the highest object number, including any in the file this updates
+            this.BaseStream.WriteLine((this.XRefTable.MaxReference + 1).ToString());
 
             PDFObjectRef oref;
             if (this.ObjectDictionary.TryGetValue("Catalog", out oref))

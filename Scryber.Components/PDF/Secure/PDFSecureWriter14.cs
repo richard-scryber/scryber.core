@@ -73,6 +73,7 @@ namespace Scryber.PDF.Secure
         private PDFObjectRef _encryptionobject;
         private Stack<PDFObjectEncryptionStream> _encrypters;
         private bool _writingEncryptionDictionary;
+        private PDFObjectRef _existingEncryptionObject;
 
         #endregion
 
@@ -180,14 +181,62 @@ namespace Scryber.PDF.Secure
 
         #endregion
 
+        #region protected override void ValidateExistingFile(PDFFile orig)
+
+        /// <summary>
+        /// A secure writer can only update a file it encrypted itself (the appended trace log) - the update is encrypted with
+        /// the same key and keeps the file's encryption dictionary. Any other encrypted file is an error (the engine does not
+        /// read encrypted files), and so is an unencrypted one, because encryption covers the whole file.
+        /// </summary>
+        protected override void ValidateExistingFile(PDFFile orig)
+        {
+            if (!orig.IsEncrypted)
+                throw new PDFSecurityException("A password or restrictions cannot be added to an update of an existing PDF file that is not encrypted, as encryption applies to the whole file.");
+
+            var encryptRef = orig.DocumentTrailer["Encrypt"] as PDFObjectRef;
+            if (null == encryptRef || !IsOwnEncryption(orig, encryptRef))
+                throw new PDFSecurityException("The existing PDF file being added to is encrypted (password protected), and the engine cannot read or update encrypted PDF files. Use a copy of the file without a password.");
+
+            _existingEncryptionObject = encryptRef;
+        }
+
+        /// <summary>
+        /// Returns true if the file's encryption dictionary was written by this writer's encrypter (same handler, and the same /U and /O values)
+        /// </summary>
+        private bool IsOwnEncryption(PDFFile orig, PDFObjectRef encryptRef)
+        {
+            var dict = orig.GetContent(encryptRef) as PDFDictionary;
+            if (null == dict)
+                return false;
+
+            if (!(dict["V"] is PDFNumber v) || v.Value != this.Security.EncryptionVersion)
+                return false;
+            if (!(dict["R"] is PDFNumber r) || r.Value != this.Security.EncryptionRevision)
+                return false;
+
+            return SameBytes(dict["U"] as PDFString, this.Security.UserHash) && SameBytes(dict["O"] as PDFString, this.Security.OwnerHash);
+        }
+
+        private static bool SameBytes(PDFString value, byte[] expected)
+        {
+            if (null == value || null == value.Value || null == expected)
+                return false;
+
+            //strings are read with one character for each byte
+            byte[] actual = System.Text.Encoding.Latin1.GetBytes(value.Value);
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(actual, expected);
+        }
+
+        #endregion
+
         #region public override void WriteCatalogExtensions()
 
         /// <summary>
         /// Declares the Adobe extension level the security handler needs (AES-256 is ADBE level 8 of PDF 1.7)
         /// </summary>
-        public override void WriteCatalogExtensions()
+        public override bool WriteCatalogExtensions()
         {
-            base.WriteCatalogExtensions();
+            bool written = base.WriteCatalogExtensions();
 
             int level = this.Security.AdobeExtensionLevel;
             if (level > 0)
@@ -202,7 +251,9 @@ namespace Scryber.PDF.Secure
                 this.EndDictionaryEntry();
                 this.EndDictionary();
                 this.EndDictionaryEntry();
+                written = true;
             }
+            return written;
         }
 
         #endregion
@@ -272,16 +323,24 @@ namespace Scryber.PDF.Secure
         /// <remarks>A reference to the written encrypt object is held so that it can be output on the trailer dictionary later on</remarks>
         public override void CloseDocument(PDFDocumentID documentid)
         {
-            //the encryption dictionary has its own /Length (the key length), and is not encrypted
-            _writingEncryptionDictionary = true;
             PDFObjectRef enc;
-            try
+            if (null != _existingEncryptionObject)
             {
-                enc = this.Security.WriteTo(this);
+                //an update to a file this encrypter wrote keeps the file's own encryption dictionary
+                enc = _existingEncryptionObject;
             }
-            finally
+            else
             {
-                _writingEncryptionDictionary = false;
+                //the encryption dictionary has its own /Length (the key length), and is not encrypted
+                _writingEncryptionDictionary = true;
+                try
+                {
+                    enc = this.Security.WriteTo(this);
+                }
+                finally
+                {
+                    _writingEncryptionDictionary = false;
+                }
             }
             _encryptionobject = enc;
             base.CloseDocument(documentid);
@@ -495,11 +554,8 @@ namespace Scryber.PDF.Secure
         /// <param name="disposing"></param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                if (null != _security)
-                    _security.Dispose();
-            }
+            //the encrypter (and its key) belongs to the writer factory, as one save can use more than one writer
+            //(the document, then the appended trace log as an update) - the factory clears it when it is disposed.
             base.Dispose(disposing);
         }
 
@@ -522,6 +578,19 @@ namespace Scryber.PDF.Secure
         protected override PDFWriter DoGetInstance(Document forDoc, Stream stream, int generation, PDFDocumentRenderOptions options, TraceLog log, PerformanceMonitor monitor)
         {
             return new PDFSecureWriter14(stream, log, monitor, this._enc);
+        }
+
+        /// <summary>
+        /// Clears the encrypter's keys - the factory owns the encrypter, as every writer it creates for the document uses the same one
+        /// </summary>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && null != _enc)
+            {
+                _enc.Dispose();
+                _enc = null;
+            }
+            base.Dispose(disposing);
         }
     }
 }
