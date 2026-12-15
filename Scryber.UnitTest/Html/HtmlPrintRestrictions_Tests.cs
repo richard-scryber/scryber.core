@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -147,13 +147,15 @@ namespace Scryber.Core.UnitTests.Html
         }
 
         [TestMethod]
-        public void PrintRestrictions_10_APasswordOutsideLatin1_IsAClearError()
+        public void PrintRestrictions_10_APasswordOutsideLatin1_IsAClearErrorForRC4()
         {
+            //RC4 passwords are Latin-1 only. AES-256 (the default) takes any characters - see EncryptionR6_12
             var html = "<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Hello</p></body></html>";
 
             using (var doc = Document.ParseDocument(new StringReader(html), ParseSourceType.DynamicContent))
             using (var ms = new MemoryStream())
             {
+                doc.RenderOptions.Permissions.Type = Scryber.PDF.Secure.SecurityType.Standard128Bit;
                 doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("owner-password", "пароль");
                 try
                 {

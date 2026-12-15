@@ -295,5 +295,92 @@ namespace Scryber.Core.UnitTests.Html
                 }
             }
         }
+
+        private static string Render(string html, Action<Document> configure)
+        {
+            using (var doc = Document.ParseDocument(new StringReader(html), ParseSourceType.DynamicContent))
+            using (var ms = new MemoryStream())
+            {
+                configure?.Invoke(doc);
+                doc.SaveAsPDF(ms);
+                return Encoding.Latin1.GetString(ms.ToArray());
+            }
+        }
+
+        private static string EncryptDictionary(string text)
+        {
+            var match = Regex.Match(text, @"<<\s*/Filter\s*/Standard(?<body>.*?)>>\s*endobj", RegexOptions.Singleline);
+            Assert.IsTrue(match.Success, "The document is encrypted");
+            return match.Groups["body"].Value;
+        }
+
+        [TestMethod]
+        public void EncryptionR6_09_AES256IsTheDefaultWithAPassword()
+        {
+            var text = Render("<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Default</p></body></html>",
+                doc => doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("owner-pw", "user-pw"));
+
+            StringAssert.StartsWith(text, "%PDF-1.7");
+            var body = EncryptDictionary(text);
+            StringAssert.Contains(body, "/V 5");
+            StringAssert.Contains(body, "/R 6");
+            StringAssert.Contains(body, "/CFM /AESV3");
+
+            Assert.AreEqual(SecurityType.Standard256BitAES, new PDFDocumentPermissions().Type, "A new permissions object is AES-256");
+        }
+
+        [TestMethod]
+        public void EncryptionR6_10_PrintEncryptionMetaValues()
+        {
+            var cases = new[]
+            {
+                ("256bit", "/R 6"), ("aes256", "/R 6"), ("AES-256", "/R 6"),
+                ("128bit", "/R 3"), ("40bit", "/R 2"),
+                ("rubbish", "/R 6") //an unknown value is a warning, and keeps the default
+            };
+
+            foreach (var (value, revision) in cases)
+            {
+                var html = "<html xmlns='http://www.w3.org/1999/xhtml'><head><meta name='print-encryption' content='" + value + "' /></head><body><p>Meta</p></body></html>";
+                var text = Render(html, doc => doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("owner-pw", "user-pw"));
+                StringAssert.Contains(EncryptDictionary(text), revision, "print-encryption " + value);
+            }
+        }
+
+        [TestMethod]
+        public void EncryptionR6_11_RestrictionsOnly_RandomOwnerPassword()
+        {
+            //no password provider, only restrictions - in Lax mode a random owner password is used, and the file opens without one
+            var html = "<html xmlns='http://www.w3.org/1999/xhtml'><head><meta name='print-restrictions' content='printing' /></head><body><p>Restricted</p></body></html>";
+
+            var keys = new System.Collections.Generic.HashSet<string>();
+            for (int i = 0; i < 2; i++)
+            {
+                var text = Render(html, doc => doc.ConformanceMode = ParserConformanceMode.Lax);
+                var body = EncryptDictionary(text);
+                string Hex(string name) => Regex.Match(body, "/" + name + @"\s*<([0-9A-Fa-f]+)>").Groups[1].Value.ToLowerInvariant();
+
+                StringAssert.Contains(body, "/R 6", "Restrictions alone are AES-256 too");
+                var key = AuthenticateUser("", Hex("U"), Hex("UE"));
+                Assert.IsNotNull(key, "Opens without a password");
+                Assert.IsNull(AuthenticateOwner("", Hex("O"), Hex("OE"), Hex("U")), "The owner password is not empty");
+                keys.Add(Hex("O"));
+            }
+            Assert.AreEqual(2, keys.Count, "Each document has its own random owner password and salts");
+        }
+
+        [TestMethod]
+        public void EncryptionR6_12_AnyCharactersInAnAES256Password()
+        {
+            var text = Render("<html xmlns='http://www.w3.org/1999/xhtml'><body><p>Unicode</p></body></html>",
+                doc => doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("владелец", "пароль"));
+
+            var body = EncryptDictionary(text);
+            string Hex(string name) => Regex.Match(body, "/" + name + @"\s*<([0-9A-Fa-f]+)>").Groups[1].Value.ToLowerInvariant();
+
+            Assert.IsNotNull(AuthenticateUser("пароль", Hex("U"), Hex("UE")), "The Cyrillic user password opens it");
+            Assert.IsNotNull(AuthenticateOwner("владелец", Hex("O"), Hex("OE"), Hex("U")), "The Cyrillic owner password opens it");
+            Assert.IsFalse(text.Contains("пароль"), "The password is not in the file");
+        }
     }
 }

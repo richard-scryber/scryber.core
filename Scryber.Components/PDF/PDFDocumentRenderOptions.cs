@@ -222,8 +222,8 @@ namespace Scryber.PDF
                     if (forDoc.ConformanceMode == ParserConformanceMode.Lax)
                     {
                         forDoc.TraceLog.Add(TraceLevel.Error, "Writer", "No Password provider has been set on the document, so using a random password for this generation. As a minimum an owner password should be set.");
-                        Guid pass = Guid.NewGuid();
-                        var passS = pass.ToString().Substring(14);
+                        //a random owner password that is never shown - 128 bits from a cryptographic source, as 32 hex characters (within the 32 a RC4 password can use)
+                        var passS = Convert.ToHexString(PDF.Secure.AESCipher.RandomBytes(16));
 
                         this.PasswordProvider = new DocumentPasswordProvider(passS);
                         this.PasswordProvider.IsSecure(forDoc.LoadedSource, out settings);

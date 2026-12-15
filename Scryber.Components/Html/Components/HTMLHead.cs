@@ -192,9 +192,16 @@ namespace Scryber.Html.Components
                             log.Add(TraceLevel.Message, "meta", "Set the document encryption to 128 bit standard (v2.3)");
                         permissions.Type = PDF.Secure.SecurityType.Standard128Bit;
                         break;
+                    case ("256bit"):
+                    case ("aes256"):
+                    case ("aes-256"):
+                        if (log.ShouldLog(TraceLevel.Message))
+                            log.Add(TraceLevel.Message, "meta", "Set the document encryption to 256 bit AES (v5.6)");
+                        permissions.Type = PDF.Secure.SecurityType.Standard256BitAES;
+                        break;
                     default:
                         if (log.ShouldLog(TraceLevel.Warning))
-                            log.Add(TraceLevel.Warning, "meta", "The document encryption " + content + " was not a recognised value, use 40bit or 128bit");
+                            log.Add(TraceLevel.Warning, "meta", "The document encryption " + content + " was not a recognised value, use 256bit (the default, AES), or 128bit or 40bit (RC4, for older readers)");
 
                         break;
                 }

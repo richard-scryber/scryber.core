@@ -11,9 +11,9 @@ namespace Scryber.PDF.Secure
     public class PDFDocumentPermissions
     {
 
-        private const int DefaultEncryptionRevision = 3;
+        private const int DefaultEncryptionRevision = 6;
 
-        private const int DefaultEncryptionVersion = 2;
+        private const int DefaultEncryptionVersion = 5;
 
         /// <summary>
         /// Gets or sets the standard security type for these document permissions. This will alter the Version and Revision properties accordingly
