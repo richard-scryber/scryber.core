@@ -122,7 +122,7 @@ namespace Scryber.PDF.Secure
         /// <param name="log">The log to write messages to.</param>
         /// <param name="security">The PDFEncrypter to use.</param>
         internal PDFSecureWriter14(Stream stream, TraceLog log, PerformanceMonitor monitor, PDFEncryter security)
-            : base(stream, log)
+            : base(stream, 0, log, GetVersion(DefaultVersion, security))
         {
             if (null == security)
                 throw new ArgumentNullException("security");
@@ -143,7 +143,7 @@ namespace Scryber.PDF.Secure
         /// <param name="log">The log to write messages to.</param>
         /// <param name="security">The PDFEncrypter to use.</param>
         internal PDFSecureWriter14(Stream stream, int generation, TraceLog log, PerformanceMonitor monitor, Version vers, PDFEncryter security)
-            : base(stream, generation, log, vers)
+            : base(stream, generation, log, GetVersion(vers, security))
         {
             if (null == security)
                 throw new ArgumentNullException("security");
@@ -158,6 +158,54 @@ namespace Scryber.PDF.Secure
         //
         // overrides
         //
+
+        #region private static Version GetVersion(Version requested, PDFEncryter security)
+
+        /// <summary>
+        /// Returns the requested PDF version, raised to the minimum the security handler needs
+        /// </summary>
+        private static Version GetVersion(Version requested, PDFEncryter security)
+        {
+            if (null == security)
+                throw new ArgumentNullException("security");
+
+            Version min = security.MinimumPDFVersion;
+            if (null == requested)
+                return min ?? DefaultVersion;
+            else if (null != min && min > requested)
+                return min;
+            else
+                return requested;
+        }
+
+        #endregion
+
+        #region public override void WriteCatalogExtensions()
+
+        /// <summary>
+        /// Declares the Adobe extension level the security handler needs (AES-256 is ADBE level 8 of PDF 1.7)
+        /// </summary>
+        public override void WriteCatalogExtensions()
+        {
+            base.WriteCatalogExtensions();
+
+            int level = this.Security.AdobeExtensionLevel;
+            if (level > 0)
+            {
+                this.BeginDictionaryEntry("Extensions");
+                this.BeginDictionary();
+                this.BeginDictionaryEntry("ADBE");
+                this.BeginDictionary();
+                this.WriteDictionaryNameEntry("BaseVersion", "1.7");
+                this.WriteDictionaryNumberEntry("ExtensionLevel", level);
+                this.EndDictionary();
+                this.EndDictionaryEntry();
+                this.EndDictionary();
+                this.EndDictionaryEntry();
+            }
+        }
+
+        #endregion
 
         #region BeginObject(string name)
 

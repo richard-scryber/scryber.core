@@ -614,6 +614,7 @@ namespace Scryber.PDF.Layout
             PDFObjectRef catalog = writer.BeginObject("Catalog");
             writer.BeginDictionary();
             writer.WriteDictionaryNameEntry("Type", "Catalog");
+            writer.WriteCatalogExtensions();
 
             WriteCatalogEntries(context, writer);
 

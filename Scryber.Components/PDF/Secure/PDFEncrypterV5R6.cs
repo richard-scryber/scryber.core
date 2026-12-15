@@ -56,6 +56,20 @@ namespace Scryber.PDF.Secure
             return AESManaged.BlockSize + ((plainLength / AESManaged.BlockSize) + 1) * AESManaged.BlockSize;
         }
 
+        /// <summary>
+        /// Revision 6 is PDF 2.0, and was Adobe extension level 8 of PDF 1.7 before that - which is what Acrobat X and later write.
+        /// A %PDF-1.7 header with the extension is read more widely than a %PDF-2.0 header.
+        /// </summary>
+        internal override Version MinimumPDFVersion
+        {
+            get { return new Version(1, 7); }
+        }
+
+        internal override int AdobeExtensionLevel
+        {
+            get { return 8; }
+        }
+
         internal override PDFObjectRef WriteTo(PDFWriter writer)
         {
             PDFObjectRef oref = writer.BeginObject("StandardEncryption");

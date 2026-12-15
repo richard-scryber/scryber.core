@@ -122,6 +122,22 @@ namespace Scryber.PDF.Secure
             return plainLength;
         }
 
+        /// <summary>
+        /// The lowest PDF version that can declare this security handler, or null if any version can (the RC4 handlers)
+        /// </summary>
+        internal virtual Version MinimumPDFVersion
+        {
+            get { return null; }
+        }
+
+        /// <summary>
+        /// The Adobe (ADBE) developer extension level of PDF 1.7 the security handler needs declared in the catalog, or 0 for none
+        /// </summary>
+        internal virtual int AdobeExtensionLevel
+        {
+            get { return 0; }
+        }
+
         //
         // IDisposable
         //

@@ -234,6 +234,8 @@ namespace Scryber.Core.UnitTests.Html
                 }
 
                 var text = Encoding.Latin1.GetString(pdf);
+                StringAssert.StartsWith(text, "%PDF-1.7", "AES-256 needs PDF 1.7 with the Adobe extension");
+                StringAssert.Matches(text, new Regex(@"/Type\s*/Catalog\s*/Extensions\s*<<\s*/ADBE\s*<<\s*/BaseVersion\s*/1\.7\s*/ExtensionLevel\s+8\s*>>\s*>>"), "The catalog declares Adobe extension level 8");
                 Assert.IsFalse(text.Contains(content), "The content is not in the file as plain text");
                 Assert.IsFalse(text.Contains("Secret title"), "The title string is not in the file as plain text");
 
@@ -270,6 +272,27 @@ namespace Scryber.Core.UnitTests.Html
                 }
                 Assert.IsTrue(streams > 0, "The document has streams");
                 Assert.IsTrue(found, "The page content decrypts with the file key");
+            }
+        }
+
+        [TestMethod]
+        public void EncryptionR6_08_RC4StaysPDF14WithoutExtensions()
+        {
+            var html = "<html xmlns='http://www.w3.org/1999/xhtml'><body><p>RC4</p></body></html>";
+            foreach (var type in new[] { SecurityType.Standard128Bit, SecurityType.Standard40Bit })
+            {
+                using (var doc = Document.ParseDocument(new StringReader(html), ParseSourceType.DynamicContent))
+                using (var ms = new MemoryStream())
+                {
+                    doc.RenderOptions.Permissions.Type = type;
+                    doc.RenderOptions.PasswordProvider = new DocumentPasswordProvider("owner-pw", "user-pw");
+                    doc.SaveAsPDF(ms);
+
+                    var text = Encoding.Latin1.GetString(ms.ToArray());
+                    StringAssert.StartsWith(text, "%PDF-1.4", type.ToString());
+                    Assert.IsFalse(text.Contains("/Extensions"), type + " has no extensions");
+                    Assert.IsFalse(text.Contains("/AESV3"), type + " is RC4");
+                }
             }
         }
     }
