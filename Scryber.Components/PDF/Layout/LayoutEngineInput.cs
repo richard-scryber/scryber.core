@@ -206,7 +206,8 @@ public class LayoutEngineInput : LayoutEngineFormField
 
     /// <summary>
     /// Returns the text that should be measured for an input or text area,
-    /// to match the rows and cols, or size values on the field.
+    /// to match the rows and cols, or size values on the field. Each character is a zero - a browser makes a
+    /// field size (or cols) times the width of the font's '0' wide, the CSS 'ch' unit.
     /// </summary>
     /// <param name="pos">The current position options</param>
     /// <returns></returns>
@@ -219,21 +220,17 @@ public class LayoutEngineInput : LayoutEngineFormField
             int rows = textArea.Rows <= 0 ? 2 : textArea.Rows;
             for (var r = 0; r < rows; r++)
             {
-                var content = new string('X', cols - 1);
-                content = "ỵ" + content;
-                all.Add(content);
+                all.Add(new string('0', cols));
             }
             return all;
         }
         else
         {
             int size = this.Field.Size <= 0 ? 20 : this.Field.Size;
-            var content = new string('X', size - 1);
-            content = "ỵ" + content;
             
             return new string[]
             {
-                content
+                new string('0', size)
             };
         }
     }

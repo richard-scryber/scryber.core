@@ -143,5 +143,26 @@ namespace Scryber.Core.UnitTests.Html
 
             Assert.AreEqual(300.0 - 10.0 - 2.0, RectWidth(widgets["text"]), 0.01, "A text field keeps 5pt margins and 1pt padding each side");
         }
+
+        [TestMethod()]
+        [TestCategory(TestCategory)]
+        public void FieldSizing_05_DefaultWidthIsSizeTimesTheZeroWidth()
+        {
+            //as a browser does - size (or cols) times the width of the font's '0' (the CSS ch unit), so a proportional
+            //font is no wider than its text. Helvetica's '0' is 0.556em, Times's 0.5em and Courier's 0.6em.
+            var widgets = RenderWidgets("input, textarea { font-size: 10pt; padding: 0pt; border: none; margin: 0pt; }",
+                "<div><input type='text' name='helv' value='a' style='font-family: Helvetica' /></div>" +
+                "<div><input type='text' name='helv10' value='a' size='10' style='font-family: Helvetica' /></div>" +
+                "<div><input type='text' name='times' value='a' style='font-family: Times' /></div>" +
+                "<div><input type='text' name='courier' value='a' style='font-family: Courier' /></div>" +
+                "<div><textarea name='area' cols='30' rows='2' style='font-family: Times'>a</textarea></div>",
+                "FieldSizing_05_DefaultWidths.pdf");
+
+            Assert.AreEqual(20 * 5.56, RectWidth(widgets["helv"]), 0.1, "Helvetica, size 20");
+            Assert.AreEqual(10 * 5.56, RectWidth(widgets["helv10"]), 0.1, "Helvetica, size 10");
+            Assert.AreEqual(20 * 5.0, RectWidth(widgets["times"]), 0.1, "Times, size 20");
+            Assert.AreEqual(20 * 6.0, RectWidth(widgets["courier"]), 0.1, "Courier, size 20");
+            Assert.AreEqual(30 * 5.0, RectWidth(widgets["area"]), 0.1, "Times text area, 30 cols");
+        }
     }
 }
