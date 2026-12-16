@@ -101,12 +101,8 @@ public class PDFFramesetLayoutDocument : PDFLayoutDocument
         
         writer.BeginDictionaryEntry("Names");
         
-        string firstName = null;
-
-        string lastName = null;
-        
-        //Name Tree - ordered list of a name with a destination
-        //Followed by the first and last limits.
+        //Name Tree - the root node, an ordered list of each name with its destination. A root node has
+        //no /Limits (PDF 32000 Table 36 - intermediate and leaf nodes only).
         writer.BeginArray();
 
         foreach (var str in this.SourceNames.Keys)
@@ -114,10 +110,6 @@ public class PDFFramesetLayoutDocument : PDFLayoutDocument
             var name = str;
             var value = this.SourceNames[str];
 
-            if (null == firstName)
-            {
-                firstName = name;
-            }
             // we swap the value for a named destination with the new page reference
             // the array is populated when we output the pages (below)
             // if the updated page is not found, then it is a missing page, and we skip the link - (If we don't it causes error in Acrobat)
@@ -143,17 +135,10 @@ public class PDFFramesetLayoutDocument : PDFLayoutDocument
             
             value.WriteData(writer);
             writer.EndArrayEntry();
-
-            lastName = name;
-
         }
         writer.EndArray();
         
         writer.EndDictionaryEntry(); //names
-        
-        writer.BeginDictionaryEntry("Limits");
-        writer.WriteArrayStringEntries(true, firstName, lastName);
-        writer.EndDictionaryEntry(); //limits
         
         writer.EndDictionary();
         writer.EndObject(); //dests

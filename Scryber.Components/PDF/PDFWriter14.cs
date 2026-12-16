@@ -406,7 +406,9 @@ namespace Scryber.PDF
             this.BaseStream.Write(Constants.StartName);
             this.BaseStream.Write("Size");
             this.BaseStream.Write(Constants.WhiteSpace);
-            this.BaseStream.WriteLine(this.XRefTable.ReferenceCount.ToString());
+            //one more than the highest object number in the whole file - an update to an existing file
+            //(a frameset) includes the original file's objects, not just the ones in this section
+            this.BaseStream.WriteLine((this.XRefTable.MaxReference + 1).ToString());
 
             PDFObjectRef oref;
             if (this.ObjectDictionary.TryGetValue("Catalog", out oref))

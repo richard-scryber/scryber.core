@@ -125,7 +125,7 @@ public class LayoutEngineFrameset : IPDFLayoutEngine
             //An array of name string and then an object reference
             var index = 0;
             if (null == doc.SourceNames)
-                doc.SourceNames = new SortedDictionary<string, IPDFFileObject>();
+                doc.SourceNames = new SortedDictionary<string, IPDFFileObject>(StringComparer.Ordinal); //a name tree is in byte order, not the culture's
 
             while (index < namesArray.Count)
             {
