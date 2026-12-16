@@ -74,18 +74,12 @@ namespace Scryber.Components
             {
                 if (!string.IsNullOrEmpty(this.Name))
                     _fieldName = this.Name;
-                else if (this.HasID && !IsGeneratedID(this.ID))
+                else if (this.HasID && !(this.Document?.IsGeneratedID(this.ID) ?? false))
                     _fieldName = this.ID;
                 else
                     _fieldName = this.GetIncrementID(ObjectTypes.Form, false);
             }
             return _fieldName;
-        }
-
-        private bool IsGeneratedID(string id)
-        {
-            var stem = this.Document?.DocumentIdentifierPrefix;
-            return !string.IsNullOrEmpty(stem) && id.StartsWith(stem, StringComparison.Ordinal);
         }
 
         protected override void DoRegisterArtefacts(PDFLayoutContext context, PDFArtefactRegistrationSet set, Style fullstyle)

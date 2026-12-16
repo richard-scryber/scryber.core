@@ -87,6 +87,19 @@ namespace Scryber.PDF.Native
             this._name = name;
         }
 
+        private PDFName()
+        {
+        }
+
+        /// <summary>
+        /// Creates a name read from a PDF file, after its #xx escapes have been decoded. A name in a file can hold any
+        /// character (a space as #20, for example), so it is not validated as a name created in code is.
+        /// </summary>
+        internal static PDFName FromParsedValue(string decoded)
+        {
+            return new PDFName() { _name = decoded ?? string.Empty };
+        }
+
         public override string ToString()
         {
             return "/" + this._name;

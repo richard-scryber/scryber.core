@@ -36,15 +36,36 @@ namespace Scryber.UnitLayouts
             return (t as PDFString)?.Value;
         }
 
+        private const string FourFormsTemplatePath = "Content/HTML/Forms/AllFieldTypes_FourForms.html";
+
+        private static long Flags(PDFDictionary dict)
+        {
+            return dict.TryGetValue("Ff", out var ff) ? ((PDFNumber)ff).Value : 0;
+        }
+
+        private static string NameValue(PDFDictionary dict, string key)
+        {
+            return dict.TryGetValue(key, out var value) ? (value as PDFName)?.Value : null;
+        }
+
+        private static string StringValue(PDFDictionary dict, string key)
+        {
+            return dict.TryGetValue(key, out var value) ? (value as PDFString)?.Value : null;
+        }
+
+        /// <summary>
+        /// A fixed copy of the all-field-types page (AllFieldTypes.html is the one that keeps changing while forms
+        /// are worked on): four forms - a named one, two without a name, and one with a signature - with every field
+        /// type, flex layouts and an absolutely positioned field. Checks the whole /AcroForm tree it generates.
+        /// </summary>
         [TestCategory(TestCategory)]
         [TestMethod()]
-        public void AllFieldTypes_InOneForm_GenerateCorrectStructure()
+        public void AllFieldTypes_FourForms_GenerateCorrectStructure()
         {
-            var template = DocStreams.AssertGetTemplatePath(FormTemplatePath);
+            var template = DocStreams.AssertGetTemplatePath(FourFormsTemplatePath);
             var doc = Document.ParseHtmlDocument(template);
 
-            using var stream = DocStreams.GetOutputStream("HTMLFormAllFields_2.pdf");
-            //doc.RenderOptions.Compression = OutputCompressionType.None;
+            using var stream = DocStreams.GetOutputStream("HTMLFormAllFields_FourForms.pdf");
             doc.SaveAsPDF(stream);
             stream.Flush();
 
@@ -54,123 +75,109 @@ namespace Scryber.UnitLayouts
             Assert.IsTrue(catalog.TryGetValue("AcroForm", out var acroFormEntry));
             var acroForm = GetDictionary(reader, acroFormEntry as PDFObjectRef);
 
-            // Every field is inside the one <form>, so the root /Fields should hold just its
-            // single group node - not each field flattened directly into it.
+            // ---- the four forms: the named one keeps its name, the others are form1, form2, form3 ----
             Assert.IsTrue(acroForm.TryGetValue("Fields", out var fieldsEntry));
-            var rootFields = fieldsEntry as PDFArray;
-            Assert.AreEqual(1, rootFields.Count, "All fields share one <form> - root /Fields should hold just its group node");
+            var rootFields = (PDFArray)fieldsEntry;
+            Assert.AreEqual(4, rootFields.Count, "One node for each <form>");
 
-            var group = GetDictionary(reader, rootFields[0] as PDFObjectRef);
-            group.TryGetValue("T", out var groupName);
-            Assert.AreEqual("registration", (groupName as PDFString)?.Value);
-
-            Assert.IsTrue(group.TryGetValue("Kids", out var kidsEntry));
-            var kids = kidsEntry as PDFArray;
-            Assert.AreEqual(9, kids.Count, "text, password, textarea, select, checkbox, 2 radios, submit, reset");
-
-            var fields = new List<PDFDictionary>();
-            foreach (var kid in kids)
-                fields.Add(GetDictionary(reader, kid as PDFObjectRef));
-
-            // ---- text ----
-            var text = fields.Single(f => NameOf(f) == "fullname");
-            text.TryGetValue("FT", out var textFt);
-            Assert.AreEqual("Tx", (textFt as PDFName)?.Value);
-            text.TryGetValue("V", out var textV);
-            Assert.AreEqual("Jane Doe", (textV as PDFString)?.Value);
-
-            // ---- password ----
-            var pwd = fields.Single(f => NameOf(f) == "pwd");
-            pwd.TryGetValue("FT", out var pwdFt);
-            Assert.AreEqual("Tx", (pwdFt as PDFName)?.Value);
-            pwd.TryGetValue("Ff", out var pwdFf);
-            Assert.AreEqual(8192L, ((PDFNumber)pwdFf).Value, "Password flag");
-
-            // ---- textarea ----
-            var notes = fields.Single(f => NameOf(f) == "notes");
-            notes.TryGetValue("FT", out var notesFt);
-            Assert.AreEqual("Tx", (notesFt as PDFName)?.Value);
-            notes.TryGetValue("Ff", out var notesFf);
-            Assert.AreEqual(4096L, ((PDFNumber)notesFf).Value, "MultiLine flag");
-            notes.TryGetValue("V", out var notesV);
-            Assert.AreEqual("Some notes", (notesV as PDFString)?.Value);
-
-            // ---- select ----
-            var country = fields.Single(f => NameOf(f) == "country");
-            country.TryGetValue("FT", out var countryFt);
-            Assert.AreEqual("Ch", (countryFt as PDFName)?.Value);
-            country.TryGetValue("Ff", out var countryFf);
-            Assert.AreEqual(131072L, ((PDFNumber)countryFf).Value, "Combo flag - a plain <select> is a dropdown");
-            country.TryGetValue("V", out var countryV);
-            Assert.AreEqual("US", (countryV as PDFString)?.Value);
-            Assert.IsTrue(country.TryGetValue("Opt", out var optEntry));
-            Assert.AreEqual(3, (optEntry as PDFArray).Count);
-
-            // ---- checkbox ----
-            var agree = fields.Single(f => NameOf(f) == "agree");
-            agree.TryGetValue("FT", out var agreeFt);
-            Assert.AreEqual("Btn", (agreeFt as PDFName)?.Value);
-            agree.TryGetValue("AS", out var agreeAs);
-            Assert.AreEqual("yes", (agreeAs as PDFName)?.Value);
-            Assert.IsTrue(agree.TryGetValue("AP", out var agreeApEntry));
-            var agreeAp = agreeApEntry as PDFDictionary;
-            Assert.IsTrue(agreeAp.TryGetValue("N", out var agreeNEntry));
-            var agreeN = agreeNEntry as PDFDictionary;
-            Assert.IsTrue(agreeN.ContainsKey((PDFName)"Off"));
-            Assert.IsTrue(agreeN.ContainsKey((PDFName)"yes"));
-
-            // ---- radio group (both share the name "choice") ----
-            var radios = fields.Where(f => NameOf(f) == "choice").ToList();
-            Assert.AreEqual(2, radios.Count);
-            foreach (var radio in radios)
+            var forms = new Dictionary<string, List<PDFDictionary>>();
+            foreach (PDFObjectRef formRef in rootFields)
             {
-                radio.TryGetValue("FT", out var radioFt);
-                Assert.AreEqual("Btn", (radioFt as PDFName)?.Value);
-                radio.TryGetValue("Ff", out var radioFf);
-                Assert.AreEqual(32768L, ((PDFNumber)radioFf).Value, "Radio flag");
+                var form = GetDictionary(reader, formRef);
+                Assert.IsFalse(form.ContainsKey((PDFName)"Parent"), "A form is at the top of the tree");
+                Assert.IsTrue(form.TryGetValue("Kids", out var kidsEntry), "The form " + NameOf(form) + " has /Kids");
+
+                var kids = new List<PDFDictionary>();
+                foreach (PDFObjectRef kidRef in (PDFArray)kidsEntry)
+                {
+                    var kid = GetDictionary(reader, kidRef);
+                    Assert.IsTrue(kid.TryGetValue("Parent", out var parent), NameOf(kid) + " names its form as /Parent");
+                    Assert.AreEqual(formRef.Number, ((PDFObjectRef)parent).Number, NameOf(kid) + " has the form that lists it as /Parent");
+                    kids.Add(kid);
+                }
+                forms.Add(NameOf(form), kids);
             }
-            var radioStates = radios.Select(r =>
+            CollectionAssert.AreEqual(new[] { "registration", "form1", "form2", "form3" }, forms.Keys.ToArray());
+
+            // ---- registration: text, password, textarea, select ----
+            var registration = forms["registration"];
+            CollectionAssert.AreEqual(new[] { "fullname", "pwd", "notes", "country" }, registration.Select(NameOf).ToArray());
+
+            var fullname = registration[0];
+            Assert.AreEqual("Tx", NameValue(fullname, "FT"));
+            Assert.AreEqual("Jane Doe", StringValue(fullname, "V"));
+
+            var pwd = registration[1];
+            Assert.AreEqual("Tx", NameValue(pwd, "FT"));
+            Assert.AreEqual(8192L, Flags(pwd), "Password flag");
+
+            var notes = registration[2];
+            Assert.AreEqual("Tx", NameValue(notes, "FT"));
+            Assert.AreEqual(4096L, Flags(notes), "MultiLine flag");
+            StringAssert.StartsWith(StringValue(notes, "V"), "Some notes");
+
+            var country = registration[3];
+            Assert.AreEqual("Ch", NameValue(country, "FT"));
+            Assert.AreEqual(131072L | 2L, Flags(country), "Combo, and Required");
+            Assert.AreEqual("UK", StringValue(country, "V"));
+            Assert.IsTrue(country.TryGetValue("Opt", out var optEntry));
+            Assert.AreEqual(3, ((PDFArray)optEntry).Count);
+
+            // ---- form1: two text fields (one required), a submit and a reset button ----
+            var form1 = forms["form1"];
+            Assert.AreEqual(4, form1.Count);
+            Assert.AreEqual(2L, Flags(form1.Single(f => NameOf(f) == "fullname_other")), "Required");
+            Assert.AreEqual("Jane Doe", StringValue(form1.Single(f => NameOf(f) == "fullname"), "V"), "The same field name as in registration, a different field");
+
+            var submit = form1.Single(f => f.TryGetValue("MK", out var mk) && StringValue((PDFDictionary)mk, "CA") == "Submit Form");
+            Assert.AreEqual("Btn", NameValue(submit, "FT"));
+            Assert.AreEqual(65536L, Flags(submit), "Pushbutton flag");
+            Assert.IsTrue(submit.TryGetValue("A", out var submitAction));
+            Assert.AreEqual("SubmitForm", NameValue((PDFDictionary)submitAction, "S"));
+            ((PDFDictionary)submitAction).TryGetValue("F", out var fileSpec);
+            Assert.AreEqual("http://localhost:8080/submit#FDF", StringValue((PDFDictionary)fileSpec, "F"));
+
+            var reset = form1.Single(f => f.TryGetValue("MK", out var mk) && StringValue((PDFDictionary)mk, "CA") == "Reset Form");
+            Assert.IsTrue(reset.TryGetValue("A", out var resetAction));
+            Assert.AreEqual("ResetForm", NameValue((PDFDictionary)resetAction, "S"));
+
+            // ---- form2: flex column, an absolutely positioned field, a radio group, checkboxes, submit ----
+            var form2 = forms["form2"];
+            Assert.AreEqual(6, form2.Count, "firstname, lastname, the pronoun radio group, two checkboxes, submit");
+
+            var lastname = form2.Single(f => NameOf(f) == "lastname");
+            Assert.IsTrue(lastname.TryGetValue("MaxLen", out var maxLen));
+            Assert.AreEqual(5L, ((PDFNumber)maxLen).Value);
+
+            var pronoun = form2.Single(f => NameOf(f) == "pronoun");
+            Assert.AreEqual("Btn", NameValue(pronoun, "FT"));
+            Assert.AreEqual(32768L, Flags(pronoun), "Radio flag, on the group");
+            Assert.AreEqual("Mr", NameValue(pronoun, "V"), "The group's value is the checked radio");
+            Assert.IsTrue(pronoun.TryGetValue("Kids", out var radioKids));
+            var radioStates = new List<string>();
+            foreach (PDFObjectRef radioRef in (PDFArray)radioKids)
             {
-                r.TryGetValue("AS", out var asEntry);
-                return (asEntry as PDFName)?.Value;
-            }).ToList();
-            CollectionAssert.AreEquivalent(new[] { "Off", "B" }, radioStates, "Only the checked radio (B) should be in its on-state");
+                var radio = GetDictionary(reader, radioRef);
+                Assert.IsFalse(radio.ContainsKey((PDFName)"T"), "A radio is named by its group");
+                radioStates.Add(NameValue(radio, "AS"));
+            }
+            CollectionAssert.AreEquivalent(new[] { "Mr", "Off" }, radioStates);
 
-            // ---- submit button ----
-            var submit = fields.Single(f => NameOf(f) == "go");
-            submit.TryGetValue("FT", out var submitFt);
-            Assert.AreEqual("Btn", (submitFt as PDFName)?.Value);
-            submit.TryGetValue("Ff", out var submitFf);
-            Assert.AreEqual(65536L, ((PDFNumber)submitFf).Value, "Pushbutton flag");
-            Assert.IsTrue(submit.TryGetValue("MK", out var submitMkEntry));
-            var submitMk = submitMkEntry as PDFDictionary;
-            submitMk.TryGetValue("CA", out var submitCa);
-            Assert.AreEqual("Save", (submitCa as PDFString)?.Value, "/MK /CA is what readers show as a pushbutton's caption, not /V or /AP content");
-            Assert.IsTrue(submit.TryGetValue("A", out var submitAEntry));
-            var submitA = submitAEntry as PDFDictionary;
-            submitA.TryGetValue("S", out var submitS);
-            Assert.AreEqual("SubmitForm", (submitS as PDFName)?.Value);
-            Assert.IsTrue(submitA.TryGetValue("F", out var submitFEntry));
-            var submitFileSpec = submitFEntry as PDFDictionary;
-            submitFileSpec.TryGetValue("F", out var submitUrl);
-            Assert.AreEqual("https://example.com/submit", (submitUrl as PDFString)?.Value);
+            var nuts = form2.Single(f => NameOf(f) == "allergy-nuts");
+            Assert.AreEqual("Nuts", NameValue(nuts, "AS"), "Checked");
+            var gluten = form2.Single(f => NameOf(f) == "allergy-gluten");
+            Assert.AreEqual("Off", NameValue(gluten, "AS"), "Not checked");
 
-            // ---- reset button ----
-            var reset = fields.Single(f => NameOf(f) == "clear");
-            reset.TryGetValue("FT", out var resetFt);
-            Assert.AreEqual("Btn", (resetFt as PDFName)?.Value);
-            Assert.IsTrue(reset.TryGetValue("MK", out var resetMkEntry));
-            var resetMk = resetMkEntry as PDFDictionary;
-            resetMk.TryGetValue("CA", out var resetCa);
-            Assert.AreEqual("Clear", (resetCa as PDFString)?.Value);
-            Assert.IsTrue(reset.TryGetValue("A", out var resetAEntry));
-            var resetA = resetAEntry as PDFDictionary;
-            resetA.TryGetValue("S", out var resetS);
-            Assert.AreEqual("ResetForm", (resetS as PDFName)?.Value);
-            Assert.IsFalse(resetA.ContainsKey((PDFName)"F"));
+            // ---- form3: an unsigned signature field ----
+            var signature = forms["form3"].Single();
+            Assert.AreEqual("signature", NameOf(signature));
+            Assert.AreEqual("Sig", NameValue(signature, "FT"));
+            Assert.IsTrue(acroForm.TryGetValue("SigFlags", out var sigFlags), "A signature field sets /SigFlags");
+            Assert.AreEqual(1L, ((PDFNumber)sigFlags).Value);
 
-            // No signature field anywhere in this form.
-            Assert.IsFalse(acroForm.ContainsKey((PDFName)"SigFlags"));
+            // ---- every field has its own appearance, which readers use ----
+            acroForm.TryGetValue("NeedAppearances", out var need);
+            Assert.IsFalse(((PDFBoolean)need).Value);
         }
 
         private const string CheckBoxTemplatePath = "Content/HTML/Forms/CheckboxAlignmentTypes.html";

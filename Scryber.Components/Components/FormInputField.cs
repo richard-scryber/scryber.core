@@ -238,11 +238,12 @@ namespace Scryber.Components
 
             if (string.IsNullOrEmpty(this.Name))
             {
-                if (string.IsNullOrEmpty(this.ID))
-                    this.ID = this.GetIncrementID(this.Type);
-
-                this.Name = this.UniqueID;
-
+                //An id from the template, or a generated name without the document stem - the generated id (and
+                //UniqueID) has the stem, which changes each time, and so would the field's name and submitted data.
+                if (this.HasID && !(this.Document?.IsGeneratedID(this.ID) ?? false))
+                    this.Name = this.ID;
+                else
+                    this.Name = this.GetIncrementID(this.Type, false);
             }
 
             if (this.Required)

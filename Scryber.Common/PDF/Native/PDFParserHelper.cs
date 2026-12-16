@@ -268,7 +268,8 @@ namespace Scryber.PDF.Native
                 if (startoffset >= end)
                     throw new PDFNativeParserException(CommonErrors.InvalidPDFName);
 
-                return new PDFName(buffer.ToString());
+                //decoded from the file, so it can hold characters (a #20 space) a name created in code cannot
+                return PDFName.FromParsedValue(buffer.ToString());
             }
         }
 

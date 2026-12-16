@@ -292,6 +292,40 @@ namespace Scryber.Core.UnitTests.Html
 
         [TestCategory(TestCategory)]
         [TestMethod()]
+        public void FormStructure_10_UnnamedFieldsHaveStableNames()
+        {
+            //no name: an id from the template, or a generated name without the document stem
+            var html = "<form name='f'><input type='text' id='byId' value='a' /><input type='text' value='b' /><input type='submit' value='Go' /></form>";
+
+            var first = FieldNames(Render(html, "FormStructure_10_Unnamed_A.pdf"));
+            var second = FieldNames(Render(html, "FormStructure_10_Unnamed_B.pdf"));
+
+            Assert.AreEqual(3, first.Count);
+            Assert.AreEqual("f.byId", first[0], "The id from the template");
+            CollectionAssert.AreEqual(first, second, "The same names each time the document is generated: " + string.Join(", ", first));
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_11_CheckboxValueWithSpacesAndDelimiters()
+        {
+            //the on state is a PDF name - the value is written with #xx escapes, and must read back the same
+            var value = "Nuts & seeds (50%) / #1";
+            var reader = Render("<form name='f'><input type='checkbox' name='c' value='" + value.Replace("&", "&amp;") + "' checked='checked' /></form>",
+                                "FormStructure_11_CheckboxValue.pdf");
+
+            var widget = GetDictionary(reader, GetFirstPageAnnots(reader).Single());
+            widget.TryGetValue("AS", out var state);
+            Assert.AreEqual(value, (state as PDFName)?.Value, "The current state is the value");
+
+            widget.TryGetValue("AP", out var ap);
+            GetDictionary(reader, ap).TryGetValue("N", out var normal);
+            var states = GetDictionary(reader, normal).Keys.Select(k => k.Value).ToList();
+            CollectionAssert.Contains(states, value, "There is an appearance for the value: " + string.Join(" | ", states));
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
         public void FormStructure_05_FieldsOutsideAFormHaveNoParent()
         {
             var reader = Render("<input type='text' name='loose' value='x' />", "FormStructure_05_NoForm.pdf");

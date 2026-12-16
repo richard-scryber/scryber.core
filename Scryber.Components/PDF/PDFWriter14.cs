@@ -1254,11 +1254,49 @@ namespace Scryber.PDF
 
         #region ValidateName and ValidateLiteral Methods
 
+        /// <summary>
+        /// Escapes a name for writing (PDF 32000 7.3.5) - every byte outside the printable range 0x21 to 0x7E, the
+        /// delimiters ( ) &lt; &gt; [ ] { } / % and the # itself are written as #xx. Characters beyond ASCII are
+        /// written as their UTF-8 bytes. Names used for fields' on states, for example, come from the template.
+        /// </summary>
         private string ValidateName(string name)
         {
-            //TODO: Increase validation support
-            name = name.Replace(" ", "#20");
-            return name;
+            bool plain = true;
+            foreach (char c in name)
+            {
+                if (c < 0x21 || c > 0x7E || IsNameDelimiter(c))
+                {
+                    plain = false;
+                    break;
+                }
+            }
+            if (plain)
+                return name;
+
+            var sb = new StringBuilder(name.Length + 8);
+            foreach (byte b in Encoding.UTF8.GetBytes(name))
+            {
+                if (b < 0x21 || b > 0x7E || IsNameDelimiter((char)b))
+                {
+                    sb.Append('#');
+                    sb.Append(b.ToString("X2"));
+                }
+                else
+                    sb.Append((char)b);
+            }
+            return sb.ToString();
+        }
+
+        private static bool IsNameDelimiter(char c)
+        {
+            switch (c)
+            {
+                case '(': case ')': case '<': case '>': case '[': case ']':
+                case '{': case '}': case '/': case '%': case '#':
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private string ValidateLiteral(string value)
