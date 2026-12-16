@@ -281,16 +281,20 @@ namespace Scryber.Components
         }
 
         /// <summary>
-        /// Builds the submit/reset action for this field, if it has submit behaviour. A reset
-        /// action needs no target, but a submit action does nothing without a Form ancestor
-        /// that has an action= URL to submit to - it's not an error, just nothing to attach.
+        /// Builds the submit/reset action for this field, if it has submit behaviour. Either needs a
+        /// Form ancestor, and a submit also needs an action= URL to submit to - without one it's not
+        /// an error, just nothing to attach.
         /// </summary>
         protected virtual PDF.PDFAction BuildSubmitAction(ContextBase context)
         {
+            //Both act on the button's own form only - outside a form there is nothing to submit or reset, as in HTML
             if (this.SubmitBehavior == FormSubmitBehavior.Reset)
-                return new PDF.PDFResetFormAction(this);
-
-            if (this.SubmitBehavior == FormSubmitBehavior.Submit)
+            {
+                var form = this.GetParentForm(context);
+                if (null != form)
+                    return new PDF.PDFResetFormAction(this);
+            }
+            else if (this.SubmitBehavior == FormSubmitBehavior.Submit)
             {
                 var form = this.GetParentForm(context);
                 if (null != form && !string.IsNullOrEmpty(form.Action))

@@ -44,6 +44,21 @@ namespace Scryber.PDF
             return _formRef;
         }
 
+        private PDFObjectRef _fieldListRef;
+
+        /// <summary>
+        /// Returns the reference to an array of this form's own fields, reserving it on first use. A submit or reset
+        /// button writes it as its action's /Fields, so the action covers this form only - without /Fields a reader
+        /// submits (or resets) every field in the document, the other forms' included. The array is written with the
+        /// form's own object, once every field has been written.
+        /// </summary>
+        internal PDFObjectRef GetFieldListReference(PDFWriter writer)
+        {
+            if (null == _fieldListRef)
+                _fieldListRef = writer.ReserveObject();
+            return _fieldListRef;
+        }
+
         public bool RegisterField(IPDFFormField field, PDFLayoutContext context)
         {
             PDFAcrobatFormFieldWidget entry = field.GetFieldEntry(context) as PDFAcrobatFormFieldWidget;
@@ -82,10 +97,12 @@ namespace Scryber.PDF
 
         public virtual IEnumerable<PDFObjectRef> OutputToPDF(PDFRenderContext context, PDFWriter writer)
         {
+            //the kids first - normally already written with their pages, so this just returns their references
+            List<PDFObjectRef> children = new List<PDFObjectRef>();
+            PDFObjectRef[] result = null;
+            
             if(this.Fields.Count > 0)
             {
-                //the kids first - normally already written with their pages, so this just returns their references
-                List<PDFObjectRef> children = new List<PDFObjectRef>();
                 foreach (var fld in this.Fields)
                 {
                     var child = fld.OutputToPDF(context, writer);
@@ -108,9 +125,18 @@ namespace Scryber.PDF
                 writer.EndDictionaryEntry();
                 writer.EndDictionary();
                 writer.EndObject();
-                return new PDFObjectRef[] { parent };
+                result = new PDFObjectRef[] { parent };
             }
-            return null;
+
+            //and the list of this form's fields, if a submit or reset button asked for it
+            if (null != _fieldListRef)
+            {
+                writer.BeginReservedObject(_fieldListRef);
+                writer.WriteArrayRefEntries(true, children.ToArray());
+                writer.EndObject();
+            }
+            
+            return result;
         }
     }
 }

@@ -452,6 +452,15 @@ namespace Scryber.PDF
         {
             if (null != this.Action)
             {
+                //a submit or reset covers the button's own form only, as in HTML
+                if (null != this.Form)
+                {
+                    if (this.Action is PDFSubmitFormAction submit)
+                        submit.FieldsReference = this.Form.GetFieldListReference(writer);
+                    else if (this.Action is PDFResetFormAction reset)
+                        reset.FieldsReference = this.Form.GetFieldListReference(writer);
+                }
+                
                 writer.BeginDictionaryEntry("A");
                 var actionref = this.Action.OutputToPDF(context, writer);
                 if (null != actionref)

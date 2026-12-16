@@ -381,6 +381,12 @@ namespace Scryber.PDF
         /// </summary>
         public string Method { get; set; }
 
+        /// <summary>
+        /// A reference to the array of fields to submit - the button's own form. Set by the button as it is written.
+        /// Without it a reader submits every field in the document.
+        /// </summary>
+        public PDFObjectRef FieldsReference { get; set; }
+
         public PDFSubmitFormAction(Component owner, string url, string method = null)
             : base(owner, LinkAction.SubmitForm)
         {
@@ -415,6 +421,9 @@ namespace Scryber.PDF
             writer.EndDictionary();
             writer.EndDictionaryEntry();
 
+            if (null != this.FieldsReference)
+                writer.WriteDictionaryObjectRefEntry("Fields", this.FieldsReference);
+
             writer.WriteDictionaryNumberEntry("Flags", flags);
             writer.EndDictionary();
 
@@ -430,11 +439,17 @@ namespace Scryber.PDF
     #region public class PDFResetFormAction : PDFAction
 
     /// <summary>
-    /// A reset-form action, triggered by a button/input with reset behaviour - clears every
-    /// field back to its default value, matching an HTML &lt;button type="reset"&gt;.
+    /// A reset-form action, triggered by a button/input with reset behaviour - clears the fields
+    /// of its own form back to their default values, matching an HTML &lt;button type="reset"&gt;.
     /// </summary>
     public class PDFResetFormAction : PDFAction
     {
+        /// <summary>
+        /// A reference to the array of fields to reset - the button's own form. Set by the button as it is written.
+        /// Without it a reader resets every field in the document.
+        /// </summary>
+        public PDFObjectRef FieldsReference { get; set; }
+
         public PDFResetFormAction(Component owner)
             : base(owner, LinkAction.ResetForm)
         {
@@ -445,6 +460,8 @@ namespace Scryber.PDF
             writer.BeginDictionary();
             writer.WriteDictionaryNameEntry("Type", "Action");
             writer.WriteDictionaryNameEntry("S", "ResetForm");
+            if (null != this.FieldsReference)
+                writer.WriteDictionaryObjectRefEntry("Fields", this.FieldsReference);
             writer.EndDictionary();
 
             if (context.ShouldLogDebug)

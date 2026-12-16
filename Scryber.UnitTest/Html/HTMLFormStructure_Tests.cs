@@ -334,5 +334,107 @@ namespace Scryber.Core.UnitTests.Html
             Assert.IsFalse(widget.ContainsKey((PDFName)"Parent"), "No form, so no /Parent");
             Assert.AreEqual("loose", FullNameOf(reader, widget));
         }
+
+        private static List<PDFDictionary> AllWidgets(PDFReader reader)
+        {
+            var catalog = GetDictionary(reader, reader.DocumentCatalogRef.Reference);
+            catalog.TryGetValue("Pages", out var pagesRef);
+            GetDictionary(reader, pagesRef).TryGetValue("Kids", out var kids);
+
+            var widgets = new List<PDFDictionary>();
+            foreach (var pageRef in (PDFArray)Resolve(reader, kids))
+            {
+                var page = GetDictionary(reader, pageRef);
+                if (page.TryGetValue("Annots", out var annots))
+                    widgets.AddRange(((PDFArray)Resolve(reader, annots)).Select(a => GetDictionary(reader, a)));
+            }
+            return widgets;
+        }
+
+        /// <summary>
+        /// The action of the widget with the full name, and the full names of the fields its /Fields lists (null if it has none).
+        /// </summary>
+        private static (PDFDictionary action, List<string> fields) ActionOf(PDFReader reader, string fullName)
+        {
+            var widget = AllWidgets(reader).Single(w => FullNameOf(reader, w) == fullName);
+            if (!widget.TryGetValue("A", out var actionEntry))
+                return (null, null);
+
+            var action = GetDictionary(reader, actionEntry);
+            if (!action.TryGetValue("Fields", out var fieldsEntry))
+                return (action, null);
+
+            var names = ((PDFArray)Resolve(reader, fieldsEntry)).Select(f => FullNameOf(reader, GetDictionary(reader, f))).ToList();
+            names.Sort(StringComparer.Ordinal);
+            return (action, names);
+        }
+
+        private const string TwoFormsWithButtons =
+            "<form name='news' action='https://example.com/news'>" +
+            "<input type='text' name='email' value='a@b.c' /><input type='submit' name='join' value='Join' /><input type='reset' name='clear' value='Clear' />" +
+            "</form>" +
+            "<form name='pay' action='https://example.com/pay'>" +
+            "<input type='text' name='card' value='4111' />" +
+            "<input type='radio' name='method' value='visa' checked='checked' /><input type='radio' name='method' value='amex' />" +
+            "<input type='submit' name='send' value='Pay' /><input type='reset' name='clear' value='Clear' />" +
+            "</form>";
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_12_SubmitSendsItsOwnFormOnly()
+        {
+            var reader = Render(TwoFormsWithButtons, "FormStructure_12_SubmitOwnForm.pdf");
+
+            var (newsAction, news) = ActionOf(reader, "news.join");
+            Assert.AreEqual("SubmitForm", ((PDFName)newsAction["S"]).Value);
+            Assert.IsNotNull(news, "The submit lists its fields - without /Fields a reader sends every form");
+            CollectionAssert.AreEqual(new[] { "news.clear", "news.email", "news.join" }, news, string.Join(", ", news));
+
+            var (_, pay) = ActionOf(reader, "pay.send");
+            Assert.IsNotNull(pay);
+            CollectionAssert.AreEqual(new[] { "pay.card", "pay.clear", "pay.method", "pay.send" }, pay, string.Join(", ", pay));
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_13_ResetClearsItsOwnFormOnly()
+        {
+            var reader = Render(TwoFormsWithButtons, "FormStructure_13_ResetOwnForm.pdf");
+
+            var (action, news) = ActionOf(reader, "news.clear");
+            Assert.AreEqual("ResetForm", ((PDFName)action["S"]).Value);
+            Assert.IsNotNull(news, "The reset lists its fields - without /Fields a reader clears every form");
+            CollectionAssert.AreEqual(new[] { "news.clear", "news.email", "news.join" }, news);
+
+            var (_, pay) = ActionOf(reader, "pay.clear");
+            CollectionAssert.AreEqual(new[] { "pay.card", "pay.clear", "pay.method", "pay.send" }, pay);
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_14_ResetOutsideAFormDoesNothing()
+        {
+            var reader = Render("<form name='f'><input type='text' name='kept' value='x' /></form>" +
+                                "<input type='reset' name='loose' value='Clear' />",
+                                "FormStructure_14_LooseReset.pdf");
+
+            var (action, _) = ActionOf(reader, "loose");
+            Assert.IsNull(action, "A reset outside a form has nothing to reset, as in HTML");
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_15_SubmitListsFieldsOnLaterPages()
+        {
+            //the button is written with page one, before the field on page two
+            var reader = Render("<form name='long' action='https://example.com/long'>" +
+                                "<input type='submit' name='send' value='Send' />" +
+                                "<div style='page-break-before: always'><input type='text' name='later' value='x' /></div>" +
+                                "</form>",
+                                "FormStructure_15_LaterPages.pdf");
+
+            var (_, fields) = ActionOf(reader, "long.send");
+            CollectionAssert.AreEqual(new[] { "long.later", "long.send" }, fields);
+        }
     }
 }
