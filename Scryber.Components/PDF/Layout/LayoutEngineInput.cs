@@ -31,6 +31,9 @@ public class LayoutEngineInput : LayoutEngineFormField
 
     protected override void DoLayoutComponent()
     {
+        //stretched to the width of a flex column, it has the width of the column
+        FormFieldSizing.ApplyFillWidth(this.FullStyle, this.DocumentLayout);
+
         var size = this.CalculateInputSize();
         this.FullStyle.Size.Width = size.Width;
         this.FullStyle.Size.Height = size.Height;
@@ -181,9 +184,7 @@ public class LayoutEngineInput : LayoutEngineFormField
         if(pos.MinimumWidth.HasValue && w < pos.MinimumWidth.Value)
             w = pos.MinimumWidth.Value;
         
-        //now remove padding so not added to the input size
-        w -= pos.Padding.Left + pos.Padding.Right;
-        w -= pos.Padding.Top + pos.Padding.Bottom;
+        //the width includes the padding (added to a measured width above) - the box is drawn at this width
 
         //explicitly set the actual width and height.
         pos.Width = w;

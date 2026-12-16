@@ -26,6 +26,10 @@ namespace Scryber.PDF.Layout
 
         protected override void DoLayoutComponent()
         {
+            //stretched to the width of a flex column, it has the width of the column - set before the state styles
+            //are merged from the full style below, so each state is the same width
+            FormFieldSizing.ApplyFillWidth(this.FullStyle, this.DocumentLayout);
+
             var outerPos = this.FullStyle.CreatePostionOptions(false);
             var createdLine = this.EnsureAvailableLine(outerPos);
             var createdRegion = this.EnsureAvailableInlineBlock(outerPos);
