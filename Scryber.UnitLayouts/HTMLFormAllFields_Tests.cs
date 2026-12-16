@@ -114,7 +114,8 @@ namespace Scryber.UnitLayouts
             var notes = registration[2];
             Assert.AreEqual("Tx", NameValue(notes, "FT"));
             Assert.AreEqual(4096L, Flags(notes), "MultiLine flag");
-            StringAssert.StartsWith(StringValue(notes, "V"), "Some notes");
+            //as in a browser, the text is kept as written - the source indentation included
+            Assert.AreEqual("        Some notes\n    That should\n    Appear on new lines\n    ", StringValue(notes, "V"));
 
             var country = registration[3];
             Assert.AreEqual("Ch", NameValue(country, "FT"));

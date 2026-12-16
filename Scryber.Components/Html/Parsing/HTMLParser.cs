@@ -464,12 +464,18 @@ namespace Scryber.Html.Parsing
 
         /// <summary>
         /// textarea is also an HTML5 "rawtext" element, so HTML Agility Pack wraps its content in
-        /// the same //&lt;![CDATA[ ... //]]&gt;// wrapping it gives script/style - strip that back out,
-        /// leaving the attributes and literal text untouched (unlike title/style, the surrounding
-        /// whitespace here is left for the field itself to trim, since it's user-facing content).
+        /// the same //&lt;![CDATA[ ... //]]&gt;// wrapping it gives script/style, with a line break either
+        /// side - strip that back out, line breaks included, leaving the attributes and literal text exactly
+        /// as written (a text area keeps its whitespace).
         /// </summary>
         /// <param name="content">The html content to find CDATA-wrapped textarea content in.</param>
         /// <returns>The content with the //&lt;[CDATA[ ... //]]&gt;// removed from every textarea</returns>
+        //the wrapper and the one line break HAP puts either side of it - a line break in the text itself stays
+        private static readonly System.Text.RegularExpressions.Regex matchTextAreaCDATAStart =
+            new System.Text.RegularExpressions.Regex("\\r?\\n?//<!\\[CDATA\\[\\r?\\n?");
+        private static readonly System.Text.RegularExpressions.Regex matchTextAreaCDATAEnd =
+            new System.Text.RegularExpressions.Regex("\\r?\\n?//\\]\\]>//\\r?\\n?");
+
         public virtual string ReplaceCDATATextArea(string content)
         {
             content = matchTextArea.Replace(content, (match) => {
@@ -477,8 +483,8 @@ namespace Scryber.Html.Parsing
                 {
                     var middle = match.Groups[1].Value;
 
-                    middle = middle.Replace("//<![CDATA[", "");
-                    middle = middle.Replace("//]]>//", "");
+                    middle = matchTextAreaCDATAStart.Replace(middle, "", 1);
+                    middle = matchTextAreaCDATAEnd.Replace(middle, "", 1);
                     return "<textarea" + middle + "</textarea>";
                 }
                 else

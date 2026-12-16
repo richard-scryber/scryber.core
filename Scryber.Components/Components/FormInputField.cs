@@ -179,9 +179,17 @@ namespace Scryber.Components
                 {
                     var content = text.Text;
                     this.Contents.Remove(text);
-                    this.Value = string.IsNullOrEmpty(content) ? content : content.Trim();
+                    this.Value = string.IsNullOrEmpty(content) ? content : this.GetValueFromInnerText(content);
                 }
             }
+        }
+
+        /// <summary>
+        /// Returns the value for the field's inner text - a button's label, trimmed.
+        /// </summary>
+        protected virtual string GetValueFromInnerText(string content)
+        {
+            return content.Trim();
         }
 
         public FormInputField() : this(ObjectTypes.FormInputField)

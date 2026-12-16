@@ -186,6 +186,28 @@ namespace Scryber.Core.UnitTests.Html
 
         [TestMethod()]
         [TestCategory(TestCategory)]
+        public void FieldStates_09_TextAreaKeepsItsTextAsWritten()
+        {
+            //as HTML - only the line break straight after the tag is dropped; leading spaces, runs of spaces and line
+            //breaks are kept in the value and drawn (white-space: pre-wrap)
+            var rendered = Render("textarea { font-family: Courier; font-size: 10pt; }",
+                "<textarea name='notes' rows='4' cols='30'>\n    indented first\n  second   spaced\nthird</textarea>",
+                "FieldStates_09_TextAreaWhitespace.pdf");
+
+            var widget = GetWidget(rendered, "notes");
+            Assert.IsTrue(widget.TryGetValue("V", out var value), "A value");
+            Assert.AreEqual("    indented first\n  second   spaced\nthird", ((PDFString)value).Value);
+
+            var ap = GetAppearances(rendered, widget);
+            Assert.IsTrue(ap.TryGetValue("N", out var normal), "A normal appearance");
+            var content = AssertAppearanceStream(rendered, normal, "The normal appearance");
+            foreach (var line in new[] { "    indented first", "  second   spaced", "third" })
+                Assert.IsTrue(DrawsText(content, line), "Draws '" + line + "' as a line: " + content);
+            Assert.IsFalse(DrawsText(content, "indented first second"), "The first line break is kept: " + content);
+        }
+
+        [TestMethod()]
+        [TestCategory(TestCategory)]
         public void FieldStates_03_SelectHasItsOwnAppearance()
         {
             var rendered = Render("", "<select name='fruit'><option value='a'>Apple</option><option value='b' selected='selected'>Banana</option></select>",

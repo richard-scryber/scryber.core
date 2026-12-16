@@ -78,9 +78,25 @@ namespace Scryber.Html.Components
             this.HarvestInnerTextAsValueIfEmpty();
         }
 
+        /// <summary>
+        /// A text area keeps its text as written - only a line break straight after the opening tag is dropped, as in HTML.
+        /// </summary>
+        protected override string GetValueFromInnerText(string content)
+        {
+            if (content.StartsWith("\r\n"))
+                return content.Substring(2);
+            else if (content.StartsWith("\n") || content.StartsWith("\r"))
+                return content.Substring(1);
+            else
+                return content;
+        }
+
         protected override Style GetBaseStyle()
         {
             Style style = base.GetBaseStyle();
+            
+            //as a browser's white-space: pre-wrap - the spaces and line breaks are kept, and long lines still wrap
+            style.Text.PreserveWhitespace = true;
 
             if (this.Rows <= 0)
                 this.Rows = 2;
