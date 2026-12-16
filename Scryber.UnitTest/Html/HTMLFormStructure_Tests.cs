@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -188,6 +189,105 @@ namespace Scryber.Core.UnitTests.Html
             Assert.IsTrue(blank.TryGetValue("AP", out var ap), "It has an appearance");
             Assert.IsTrue(((PDFDictionary)Resolve(reader, ap)).ContainsKey((PDFName)"N"), "It has a normal appearance");
             Assert.AreEqual("f.blank", FullNameOf(reader, blank));
+        }
+
+        private static List<string> FieldNames(PDFReader reader)
+        {
+            return GetFirstPageAnnots(reader).Select(a => FullNameOf(reader, GetDictionary(reader, a))).ToList();
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_06_UnnamedFormsHaveStableNames()
+        {
+            //without a name or id, a form is form1, form2... - not its generated id, whose stem changes every time
+            var html = "<form><input type='text' name='name' value='a' /></form>" +
+                       "<form><input type='text' name='name' value='b' /></form>";
+
+            var first = FieldNames(Render(html, "FormStructure_06_Unnamed_A.pdf"));
+            var second = FieldNames(Render(html, "FormStructure_06_Unnamed_B.pdf"));
+
+            CollectionAssert.AreEqual(new[] { "form1.name", "form2.name" }, first);
+            CollectionAssert.AreEqual(first, second, "The same names each time the document is generated");
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_07_FormNameThenIdThenGenerated()
+        {
+            var reader = Render("<form id='byId' name='byName'><input type='text' name='a' value='1' /></form>" +
+                                "<form id='onlyId'><input type='text' name='b' value='2' /></form>" +
+                                "<form><input type='text' name='c' value='3' /></form>",
+                                "FormStructure_07_Names.pdf");
+
+            CollectionAssert.AreEqual(new[] { "byName.a", "onlyId.b", "form1.c" }, FieldNames(reader));
+        }
+
+        [TestCategory(TestCategory)]
+        [TestMethod()]
+        public void FormStructure_08_TwoFormsWithTheSameNameIsAnError()
+        {
+            var html = "<html><body><form name='same'><input type='text' name='a' value='1' /></form>" +
+                       "<form name='same'><input type='text' name='a' value='2' /></form></body></html>";
+
+            //strict - the document fails, with an error that says what to do
+            var strict = Document.ParseHtmlDocument(new StringReader(html));
+            strict.ConformanceMode = ParserConformanceMode.Strict;
+            Exception error = null;
+            try
+            {
+                using (var ms = new MemoryStream())
+                    strict.SaveAsPDF(ms);
+            }
+            catch (Exception ex)
+            {
+                error = ex;
+            }
+
+            Assert.IsNotNull(error, "Two forms with the same name fail in strict mode");
+            var messages = new List<string>();
+            for (var ex = error; null != ex; ex = ex.InnerException)
+                messages.Add(ex.Message);
+            Assert.IsTrue(messages.Any(m => m.Contains("same PDF field name 'same'") && m.Contains("Give each form its own name or id")),
+                "The error names the clash and the fix: " + string.Join(" | ", messages));
+
+            //lax - the document is still generated, and the error is in the log
+            var lax = Document.ParseHtmlDocument(new StringReader(html));
+            lax.ConformanceMode = ParserConformanceMode.Lax;
+            var log = new Scryber.Logging.CollectorTraceLog(TraceRecordLevel.Errors, "Test", true);
+            ((Scryber.IParsedDocument)lax).SetTraceLog(log);
+            using (var ms = new MemoryStream())
+                lax.SaveAsPDF(ms);
+
+            Assert.IsTrue(log.Any(e => e.Message.Contains("same PDF field name 'same'")), "The clash is logged as an error");
+        }
+
+        [TestCategory(TestCategory)]
+        [Ignore("Form fields inside a frame are not written to the PDF yet - the field is laid out but has no widget. When they are, this checks a frame form and a page form do not clash.")]
+        [TestMethod()]
+        public void FormStructure_09_UnnamedFormsInAFrameAndThePage()
+        {
+            //the frame's content is a document of its own - its unnamed form must not clash with the page's
+            var html = "<html xmlns='http://www.w3.org/1999/xhtml'><body>" +
+                       "<form><input type='text' name='name' value='outer' /></form>" +
+                       "<iframe data-content='{{inner}}' allow='inner-forms any'></iframe>" +
+                       "</body></html>";
+            var inner = "<html xmlns='http://www.w3.org/1999/xhtml'><body><form><input type='text' name='name' value='inner' /></form></body></html>";
+
+            var doc = Document.ParseDocument(new StringReader(html), ParseSourceType.DynamicContent);
+            doc.Params["inner"] = inner;
+            var log = new Scryber.Logging.CollectorTraceLog(TraceRecordLevel.Errors, "Test", true);
+            ((Scryber.IParsedDocument)doc).SetTraceLog(log);
+
+            var stream = DocStreams.GetOutputStream("FormStructure_09_Frame.pdf");
+            doc.SaveAsPDF(stream);
+            stream.Flush();
+            var reader = PDFReader.Create(stream, new Scryber.Logging.DoNothingTraceLog(TraceRecordLevel.Diagnostic));
+
+            var names = FieldNames(reader);
+            Assert.AreEqual(2, names.Count, "Both fields are in the document: " + string.Join(", ", names));
+            Assert.AreEqual(2, names.Distinct().Count(), "The two fields have different full names: " + string.Join(", ", names));
+            Assert.IsFalse(log.Any(e => e.Message.Contains("same PDF field name")), "No clash is reported");
         }
 
         [TestCategory(TestCategory)]

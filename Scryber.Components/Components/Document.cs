@@ -1321,6 +1321,14 @@ namespace Scryber.Components
         /// <returns>A unique id</returns>
         public override string GetIncrementID(ObjectType type)
         {
+            return this.GetIncrementID(type, true);
+        }
+
+        /// <summary>
+        /// Gets the next unique id for an Component of a specific type, with or without this document's identifier prefix
+        /// </summary>
+        public override string GetIncrementID(ObjectType type, bool includeStem)
+        {
             if (this._incrementids == null)
             {
                 this._incrementids = new Dictionary<ObjectType, int>();
@@ -1336,7 +1344,8 @@ namespace Scryber.Components
             lastindex += 1;
             this._incrementids[type] = lastindex;
             
-            string id = this._idPrefix + type.ToString() + lastindex.ToString();
+            string stem = includeStem ? this._idPrefix : string.Empty;
+            string id = stem + type.ToString() + lastindex.ToString();
 
             if (null != _originalPageResources)
             {
@@ -1345,7 +1354,7 @@ namespace Scryber.Components
                 {
                     lastindex += 1;
                     this._incrementids[type] = lastindex;
-                    id = this._idPrefix + type.ToString()  + lastindex.ToString();
+                    id = stem + type.ToString()  + lastindex.ToString();
                 }
             }
             return id;

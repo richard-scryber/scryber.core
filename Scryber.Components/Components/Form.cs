@@ -61,10 +61,59 @@ namespace Scryber.Components
 
         }
 
+        private string _fieldName;
+
+        /// <summary>
+        /// The partial field name of this form in the PDF - every field in it is named form.field. The name, or an id
+        /// from the template, or a generated form1, form2... without the document stem, so it is the same each time
+        /// the document is generated. (A generated id has the stem, which changes each time.)
+        /// </summary>
+        public virtual string GetFormFieldName()
+        {
+            if (null == _fieldName)
+            {
+                if (!string.IsNullOrEmpty(this.Name))
+                    _fieldName = this.Name;
+                else if (this.HasID && !IsGeneratedID(this.ID))
+                    _fieldName = this.ID;
+                else
+                    _fieldName = this.GetIncrementID(ObjectTypes.Form, false);
+            }
+            return _fieldName;
+        }
+
+        private bool IsGeneratedID(string id)
+        {
+            var stem = this.Document?.DocumentIdentifierPrefix;
+            return !string.IsNullOrEmpty(stem) && id.StartsWith(stem, StringComparison.Ordinal);
+        }
+
         protected override void DoRegisterArtefacts(PDFLayoutContext context, PDFArtefactRegistrationSet set, Style fullstyle)
         {
-            var name = string.IsNullOrEmpty(this.Name) ? this.UniqueID : this.Name;
-            var entry = new PDF.PDFAcrobatFormEntry(name);
+            var name = this.GetFormFieldName();
+
+            //Two forms with the same name are one form to a reader - their fields with the same names become one
+            //field, sharing a value. Most likely from documents combined with frames, where each has its own form1.
+            if (context.DocumentLayout.Artefacts.TryGetCollection(PDFArtefactTypes.AcrobatForms, out var existing)
+                && existing is PDFAcrobatFormFieldCollection forms)
+            {
+                var other = forms.Fields.OfType<PDFAcrobatFormEntry>()
+                    .FirstOrDefault(f => !ReferenceEquals(f.Owner, this) && string.Equals(f.Name, name, StringComparison.Ordinal));
+
+                if (null != other)
+                {
+                    var msg = "The form '" + this.UniqueID + "' has the same PDF field name '" + name + "' as another form in the document, " +
+                              "so a PDF reader would treat their fields as one form, and fields with the same name as one field sharing a value. " +
+                              "Give each form its own name or id attribute.";
+
+                    if (context.Conformance == ParserConformanceMode.Strict)
+                        throw new PDFLayoutException(msg);
+
+                    context.TraceLog.Add(TraceLevel.Error, "AcroForms", msg);
+                }
+            }
+
+            var entry = new PDF.PDFAcrobatFormEntry(name) { Owner = this };
             context.DocumentLayout.RegisterCatalogEntry(context, PDFArtefactTypes.AcrobatForms, entry);
             this.FormEntry = entry;
 

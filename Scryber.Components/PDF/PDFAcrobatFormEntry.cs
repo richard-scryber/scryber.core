@@ -15,6 +15,11 @@ namespace Scryber.PDF
         public PDFAcrobatFormFieldEntryList Fields { get; private set; }
 
         /// <summary>
+        /// The component this node was registered for (the form), if any
+        /// </summary>
+        public IComponent Owner { get; set; }
+
+        /// <summary>
         /// The form this node sits in, if any - a radio group inside a form writes it as its /Parent.
         /// </summary>
         public PDFAcrobatFormEntry ParentForm { get; set; }

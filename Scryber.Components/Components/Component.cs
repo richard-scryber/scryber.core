@@ -1647,6 +1647,21 @@ namespace Scryber.Components
                 return TempIDFactory.GetTempID(type);
         }
 
+        /// <summary>
+        /// Returns a new ID for this object type, optionally without the document's unique stem. Without the stem the
+        /// ID is stable from one generation to the next, but it is only unique within its own document - not across
+        /// documents combined with frames.
+        /// </summary>
+        /// <param name="type">The type of object to create the ID for</param>
+        /// <param name="includeStem">If false, the document identifier prefix is not included</param>
+        public virtual string GetIncrementID(ObjectType type, bool includeStem)
+        {
+            if (this.Parent != null)
+                return this.Parent.GetIncrementID(type, includeStem);
+            else
+                return TempIDFactory.GetTempID(type);
+        }
+
         #endregion
 
         #region protected virtual IPDFComponent ParseComponentAtPath(string path)
