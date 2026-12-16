@@ -29,6 +29,7 @@ namespace Scryber.Html.Components
 		public static readonly ObjectType FieldSet = (ObjectType)"hFst";
 		public static readonly ObjectType Figure = (ObjectType)"hFig";
 		public static readonly ObjectType FigureCaption = (ObjectType)"hFCp";
+		public static readonly ObjectType TableCaption = (ObjectType)"hTCp";
 		public static readonly ObjectType FontSpan = (ObjectType)"hFnt";
 		public static readonly ObjectType Fragment = (ObjectType)"h_Ft";
 		public static readonly ObjectType Head = ObjectTypes.NoOp;

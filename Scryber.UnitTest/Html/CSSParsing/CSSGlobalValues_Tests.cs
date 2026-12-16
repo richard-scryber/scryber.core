@@ -310,7 +310,7 @@ namespace Scryber.Core.UnitTests.Html.CSSParsers
         #endregion
 
         // -----------------------------------------------------------------------
-        // Section 5: page-break-inside — 'initial' explicitly maps to Truncate/Never
+        // Section 5: page-break-inside — 'initial' is the CSS initial value, 'auto'
         //            'inherit', 'unset', 'revert' return false
         // -----------------------------------------------------------------------
 
@@ -319,16 +319,16 @@ namespace Scryber.Core.UnitTests.Html.CSSParsers
         [TestMethod()]
         [TestCategory("CSS")]
         [TestCategory("CSS-GlobalValues")]
-        public void PageBreakInside_Initial_SetsTruncateNever()
+        public void PageBreakInside_Initial_IsAuto()
         {
-            // 'initial' maps to Truncate/Never — documented special case in CSSBreakInsideParser
+            // 'initial' is the CSS initial value of page-break-inside, which is 'auto'
             var parser = new CSSPageBreakInsideParser();
             var style = CreateStyle();
             var result = ParseValue(parser, style, "initial");
 
             Assert.IsTrue(result);
-            Assert.AreEqual(OverflowSplit.Never, style.Overflow.Split);
-            Assert.AreEqual(OverflowAction.Truncate, style.Overflow.Action);
+            Assert.AreEqual(OverflowSplit.Any, style.Overflow.Split);
+            Assert.IsFalse(style.IsValueDefined(StyleKeys.OverflowActionKey));
         }
 
         [TestMethod()]

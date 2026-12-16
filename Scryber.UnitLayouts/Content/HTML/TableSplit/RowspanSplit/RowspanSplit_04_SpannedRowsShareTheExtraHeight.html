@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>RowspanSplit_04_SpannedRowsShareTheExtraHeight</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td rowspan="3">Span 1<br/>Span 2<br/>Span 3<br/>Span 4<br/>Span 5<br/>Span 6<br/>Span 7<br/>Span 8<br/>Span 9<br/>Span 10<br/>Span 11<br/>Span 12<br/>Span 13<br/>Span 14<br/>Span 15<br/>Span 16<br/>Span 17<br/>Span 18<br/>Span 19<br/>Span 20<br/>Span 21<br/>Span 22<br/>Span 23<br/>Span 24<br/>Span 25<br/>Span 26<br/>Span 27<br/>Span 28<br/>Span 29<br/>Span 30<br/>Span 31<br/>Span 32<br/>Span 33<br/>Span 34<br/>Span 35<br/>Span 36<br/>Span 37<br/>Span 38<br/>Span 39<br/>Span 40<br/>Span 41<br/>Span 42<br/>Span 43<br/>Span 44<br/>Span 45<br/>Span 46<br/>Span 47<br/>Span 48<br/>Span 49<br/>Span 50<br/>Span 51<br/>Span 52<br/>Span 53<br/>Span 54<br/>Span 55<br/>Span 56<br/>Span 57<br/>Span 58<br/>Span 59<br/>Span 60<br/>Span 61<br/>Span 62<br/>Span 63<br/>Span 64<br/>Span 65<br/>Span 66<br/>Span 67<br/>Span 68<br/>Span 69<br/>Span 70<br/>Span 71<br/>Span 72<br/>Span 73<br/>Span 74<br/>Span 75<br/>Span 76<br/>Span 77<br/>Span 78<br/>Span 79<br/>Span 80<br/>Span 81<br/>Span 82<br/>Span 83<br/>Span 84<br/>Span 85<br/>Span 86<br/>Span 87<br/>Span 88<br/>Span 89<br/>Span 90<br/>Span 91<br/>Span 92<br/>Span 93<br/>Span 94<br/>Span 95<br/>Span 96<br/>Span 97<br/>Span 98<br/>Span 99<br/>Span 100<br/>Span 101<br/>Span 102<br/>Span 103<br/>Span 104<br/>Span 105<br/>Span 106<br/>Span 107<br/>Span 108<br/>Span 109<br/>Span 110<br/>Span 111<br/>Span 112<br/>Span 113<br/>Span 114<br/>Span 115<br/>Span 116<br/>Span 117<br/>Span 118<br/>Span 119<br/>Span 120</td><td>A1</td><td>A2</td></tr><tr><td>B1</td><td>B2</td></tr><tr><td>C1</td><td>C2</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

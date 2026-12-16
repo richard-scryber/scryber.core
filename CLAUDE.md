@@ -499,7 +499,7 @@ The `date()` function parses the ISO 8601 date string into a DateTime object tha
 
     <!-- Parent scope with ../ (for nested loops) -->
     {{#each this.children}}
-        {{../this.name}}  <!-- Parent loop item -->
+        {{../name}}       <!-- Parent loop item's property -->
         {{model.title}}   <!-- Root parameter - no ../ needed -->
     {{/each}}
 
@@ -515,6 +515,8 @@ The `date()` function parses the ISO 8601 date string into a DateTime object tha
 - ❌ Wrong: `{{../model.propertyName}}`
 
 The parent selector `../` is only needed when navigating between nested loops, not for accessing root parameters.
+
+**Important - parent property syntax**: write `{{../name}}` for a property of the parent loop's item. `{{../this.name}}` comes out empty, without an error, and `{{../.name}}` fails the document.
 
 #### Critical Best Practice: Static Data for PDFs
 

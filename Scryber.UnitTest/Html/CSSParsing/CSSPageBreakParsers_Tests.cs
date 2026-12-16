@@ -227,15 +227,31 @@ namespace Scryber.Core.UnitTests.Html.CSSParsers
         [TestMethod()]
         [TestCategory("CSS")]
         [TestCategory("CSS-Parsers")]
-        public void PageBreakInside_Initial_SetsInitial()
+        public void PageBreakInside_Initial_SetsAuto()
         {
+            //The initial value of page-break-inside is auto, so a row (whose base style avoids
+            //breaking) can be allowed to break with 'initial' as well as 'auto'
             var parser = new CSSPageBreakInsideParser();
             var style = CreateStyle();
             var result = ParseValue(parser, style, "initial");
 
             Assert.IsTrue(result);
-            Assert.AreEqual(OverflowSplit.Never, style.Overflow.Split);
-            Assert.AreEqual(OverflowAction.Truncate, style.Overflow.Action);
+            Assert.AreEqual(OverflowSplit.Any, style.Overflow.Split);
+            Assert.IsFalse(style.IsValueDefined(StyleKeys.OverflowActionKey), "initial, like auto, leaves the overflow action alone");
+        }
+
+        [TestMethod()]
+        [TestCategory("CSS")]
+        [TestCategory("CSS-Parsers")]
+        public void BreakInside_Initial_SetsAuto()
+        {
+            var parser = new CSSColumnBreakInsideParser();
+            var style = CreateStyle();
+            var result = ParseValue(parser, style, "initial");
+
+            Assert.IsTrue(result);
+            Assert.AreEqual(OverflowSplit.Any, style.Overflow.Split);
+            Assert.IsFalse(style.IsValueDefined(StyleKeys.OverflowActionKey), "initial, like auto, leaves the overflow action alone");
         }
 
         [TestMethod()]

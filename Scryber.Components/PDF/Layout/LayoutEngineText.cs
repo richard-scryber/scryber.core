@@ -923,7 +923,13 @@ namespace Scryber.PDF.Layout
                         }
                     }
                     else
+                    {
+                        //Carry on in the clipped region, but say that the rest of the text will not all be visible
+                        var clip = this.GetClippingBlock();
+                        if (null != clip && clip.Position.OverflowAction == OverflowAction.Clip)
+                            LayoutEngineBase.LogLostContent(this.Context, this.TextComponent, clip, "is clipped by " + LayoutEngineBase.DescribeComponent(clip.Owner) + ", because it does not fit in the available height and its overflow is clipped, so not all of it will be visible");
                         availH = lineheight;
+                    }
                     
                 }
 
@@ -1030,24 +1036,24 @@ namespace Scryber.PDF.Layout
             if (_cachedIsInClipped.HasValue)
                 return _cachedIsInClipped.Value;
             
-            var isInClipped = false;
-            
-            var block = this.CurrentLine.Region.GetParentBlock();
-            while (null != block)
-            {
-                if ((block.Position.OverflowAction == OverflowAction.Clip || block.Position.OverflowAction == OverflowAction.Visible)
-                    && block.CurrentRegion == block.Columns[block.Columns.Length - 1])
-                {
-                    isInClipped = true;
-                    break;
-                }
-
-                block = block.GetParentBlock();
-            }
+            var block = LayoutEngineBase.FindClippedOrVisibleBlock(this.CurrentLine.Region.GetParentBlock());
+            var isInClipped = null != block;
+            if (isInClipped)
+                _cachedClippingBlock = block;
 
             _cachedIsInClipped = isInClipped;
             return isInClipped;
         }
+
+        /// <summary>
+        /// The block that stops this text overflowing (found by IsInClippedRegion), or null.
+        /// </summary>
+        protected PDFLayoutBlock GetClippingBlock()
+        {
+            return this.IsInClippedRegion() ? _cachedClippingBlock : null;
+        }
+
+        private PDFLayoutBlock _cachedClippingBlock;
 
         private bool? _cachedIsPositioned;
         private bool? _cachedIsInClipped;
@@ -1353,6 +1359,8 @@ namespace Scryber.PDF.Layout
             {
                 if (this.Context.TraceLog.ShouldLog(TraceLevel.Message))
                     this.Context.TraceLog.Add(TraceLevel.Message, LOG_CATEGORY, "Cannot layout any more text for component '" + this.TextComponent.ID + "'. Available space full and cannot move to another region.");
+
+                LayoutEngineBase.LogLostContent(this.Context, this.TextComponent, block ?? this.CurrentLine?.Region?.GetParentBlock(), "does not fit in the space available and cannot move onto another page or column, so the rest of it is not laid out");
 
                 if (null != region && IsEmptyText(region))
                 {

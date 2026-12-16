@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>Avoid_04_NestedAvoidBlocks</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20<br/>Intro 21<br/>Intro 22<br/>Intro 23<br/>Intro 24<br/>Intro 25<br/>Intro 26<br/>Intro 27<br/>Intro 28<br/>Intro 29<br/>Intro 30</div><div class="box avoid">Outer 1<br/>Outer 2<br/>Outer 3<br/>Outer 4<br/>Outer 5<br/>Outer 6<br/>Outer 7<br/>Outer 8<br/>Outer 9<br/>Outer 10<div class="box" style="break-inside: avoid;">Inner 1<br/>Inner 2<br/>Inner 3<br/>Inner 4<br/>Inner 5<br/>Inner 6<br/>Inner 7<br/>Inner 8<br/>Inner 9<br/>Inner 10<br/>Inner 11<br/>Inner 12<br/>Inner 13<br/>Inner 14<br/>Inner 15<br/>Inner 16<br/>Inner 17<br/>Inner 18<br/>Inner 19<br/>Inner 20</div>Outer after 1<br/>Outer after 2<br/>Outer after 3<br/>Outer after 4<br/>Outer after 5<br/>Outer after 6<br/>Outer after 7<br/>Outer after 8<br/>Outer after 9<br/>Outer after 10<br/>Outer after 11<br/>Outer after 12<br/>Outer after 13<br/>Outer after 14<br/>Outer after 15<br/>Outer after 16<br/>Outer after 17<br/>Outer after 18<br/>Outer after 19<br/>Outer after 20<br/>Outer after 21<br/>Outer after 22<br/>Outer after 23<br/>Outer after 24<br/>Outer after 25<br/>Outer after 26<br/>Outer after 27<br/>Outer after 28<br/>Outer after 29<br/>Outer after 30<br/>Outer after 31<br/>Outer after 32<br/>Outer after 33<br/>Outer after 34<br/>Outer after 35<br/>Outer after 36<br/>Outer after 37<br/>Outer after 38<br/>Outer after 39<br/>Outer after 40<br/>Outer after 41<br/>Outer after 42<br/>Outer after 43<br/>Outer after 44<br/>Outer after 45<br/>Outer after 46<br/>Outer after 47<br/>Outer after 48<br/>Outer after 49<br/>Outer after 50</div><div class="after">After the table</div>
+</body>
+</html>

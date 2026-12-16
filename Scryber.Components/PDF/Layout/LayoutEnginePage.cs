@@ -349,6 +349,17 @@ namespace Scryber.PDF.Layout
                 return false;
             }
 
+            if (this.DocumentLayout.IsReEntered)
+            {
+                //An earlier page has been re-entered (PDFLayoutDocument.ReEnter). A new page here would be added
+                //after the last page, not after the re-entered one, so the content would land out of order.
+                //The code that re-entered decides where overflow goes; if it reaches here, it cannot overflow.
+                if (this.Context.ShouldLogVerbose)
+                    this.Context.TraceLog.Add(TraceLevel.Verbose, LOG_CATEGORY, "Cannot start a new page for " + this.Component + " while " + this.DocumentLayout.CurrentReEntry + " is open");
+
+                return false;
+            }
+
             StyleValue<OverflowAction> action;
             if (this.FullStyle.TryGetValue(StyleKeys.OverflowActionKey, out action) && action.Value(this.FullStyle) == OverflowAction.NewPage)
             {

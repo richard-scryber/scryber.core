@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_95_InlineBlockTable_MeasuringNeverSplits</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10<br/>Intro 11<br/>Intro 12<br/>Intro 13<br/>Intro 14<br/>Intro 15<br/>Intro 16<br/>Intro 17<br/>Intro 18<br/>Intro 19<br/>Intro 20<br/>Intro 21<br/>Intro 22<br/>Intro 23<br/>Intro 24<br/>Intro 25<br/>Intro 26<br/>Intro 27<br/>Intro 28<br/>Intro 29<br/>Intro 30</div><div style="display: inline-block;"><table style="width: auto;"><tbody><tr><td>Inline 1<br/>Inline 2<br/>Inline 3<br/>Inline 4<br/>Inline 5<br/>Inline 6<br/>Inline 7<br/>Inline 8<br/>Inline 9<br/>Inline 10<br/>Inline 11<br/>Inline 12<br/>Inline 13<br/>Inline 14<br/>Inline 15<br/>Inline 16<br/>Inline 17<br/>Inline 18<br/>Inline 19<br/>Inline 20<br/>Inline 21<br/>Inline 22<br/>Inline 23<br/>Inline 24<br/>Inline 25<br/>Inline 26<br/>Inline 27<br/>Inline 28<br/>Inline 29<br/>Inline 30<br/>Inline 31<br/>Inline 32<br/>Inline 33<br/>Inline 34<br/>Inline 35<br/>Inline 36<br/>Inline 37<br/>Inline 38<br/>Inline 39<br/>Inline 40<br/>Inline 41<br/>Inline 42<br/>Inline 43<br/>Inline 44<br/>Inline 45<br/>Inline 46<br/>Inline 47<br/>Inline 48<br/>Inline 49<br/>Inline 50<br/>Inline 51<br/>Inline 52<br/>Inline 53<br/>Inline 54<br/>Inline 55<br/>Inline 56<br/>Inline 57<br/>Inline 58<br/>Inline 59<br/>Inline 60<br/>Inline 61<br/>Inline 62<br/>Inline 63<br/>Inline 64<br/>Inline 65<br/>Inline 66<br/>Inline 67<br/>Inline 68<br/>Inline 69<br/>Inline 70<br/>Inline 71<br/>Inline 72<br/>Inline 73<br/>Inline 74<br/>Inline 75<br/>Inline 76<br/>Inline 77<br/>Inline 78<br/>Inline 79<br/>Inline 80<br/>Inline 81<br/>Inline 82<br/>Inline 83<br/>Inline 84<br/>Inline 85<br/>Inline 86<br/>Inline 87<br/>Inline 88<br/>Inline 89<br/>Inline 90</td><td>b</td></tr></tbody></table></div><div class="after">After the table</div>
+</body>
+</html>

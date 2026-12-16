@@ -538,6 +538,11 @@ namespace Scryber.PDF.Layout
             /// <param name="colIndex">The column region</param>
             /// <param name="xOffset">The horizontal offset from the start of the row</param>
             /// <param name="maxColWidth">The width of the column</param>
+            /// <summary>
+            /// The pieces of split rows after their first (which is the row's own block), so their columns get the same offsets and widths.
+            /// </summary>
+            internal List<PDFLayoutBlock> SplitRowPieces { get; } = new List<PDFLayoutBlock>();
+
             internal void SetRowOffsetAndWidthForColumn(int colIndex, Unit[] widths)
             {
                 //TODO: This can be done with an outer loop
@@ -561,6 +566,15 @@ namespace Scryber.PDF.Layout
                         colbounds.Width = maxColWidth;
                         column.TotalBounds = colbounds;
                     }
+                }
+
+                foreach (PDFLayoutBlock piece in this.SplitRowPieces)
+                {
+                    PDFLayoutRegion column = piece.Columns[colIndex];
+                    Rect colbounds = column.TotalBounds;
+                    colbounds.X = xOffset;
+                    colbounds.Width = maxColWidth;
+                    column.TotalBounds = colbounds;
                 }
 
                 //Update the row region offsets for all the grids with header rows

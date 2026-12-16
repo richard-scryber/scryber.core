@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<title>TableSplit_33_TextImageText_OrderKept</title>
+<style>
+@page { size: A4; margin: 20pt; }
+body { font-family: Helvetica; font-size: 12pt; line-height: 14pt; }
+table { width: 100%; border-collapse: collapse; border-spacing: 0; }
+td { border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+thead td { background-color: #ddd; }
+tfoot td { background-color: #eee; }
+.t { display: table; width: 100%; border-collapse: collapse; }
+.r { display: table-row; }
+.c { display: table-cell; border: 1pt solid #999; padding: 3pt; vertical-align: top; }
+.hg { display: table-header-group; }
+.fg { display: table-footer-group; }
+.g { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+.g > div { border: 1pt solid #999; padding: 3pt; }
+.box { border: 1pt solid #369; padding: 4pt; background-color: #eef; }
+.avoid { break-inside: avoid; }
+.auto { break-inside: auto; }
+</style>
+</head>
+<body>
+<div class="intro">Intro 1<br/>Intro 2<br/>Intro 3<br/>Intro 4<br/>Intro 5<br/>Intro 6<br/>Intro 7<br/>Intro 8<br/>Intro 9<br/>Intro 10</div><table><thead><tr><td>H1</td><td>H2</td><td>H3</td></tr></thead><tbody><tr><td>Before 1<br/>Before 2<br/>Before 3<br/>Before 4<br/>Before 5<br/>Before 6<br/>Before 7<br/>Before 8<br/>Before 9<br/>Before 10<br/>Before 11<br/>Before 12<br/>Before 13<br/>Before 14<br/>Before 15<br/>Before 16<br/>Before 17<br/>Before 18<br/>Before 19<br/>Before 20<br/>Before 21<br/>Before 22<br/>Before 23<br/>Before 24<br/>Before 25<br/><img src="../../../Images/assembly.jpg" style="height: 300pt; width: 150pt;"/><br/>Between 1<br/>Between 2<br/>Between 3<br/>Between 4<br/>Between 5<br/>Between 6<br/>Between 7<br/>Between 8<br/>Between 9<br/>Between 10<br/>Between 11<br/>Between 12<br/>Between 13<br/>Between 14<br/>Between 15<br/>Between 16<br/>Between 17<br/>Between 18<br/>Between 19<br/>Between 20<br/>Between 21<br/>Between 22<br/>Between 23<br/>Between 24<br/>Between 25<br/><img src="../../../Images/assembly.jpg" style="height: 300pt; width: 150pt;"/><br/>After 1<br/>After 2<br/>After 3<br/>After 4<br/>After 5<br/>After 6<br/>After 7<br/>After 8<br/>After 9<br/>After 10</td><td>b</td><td>c</td></tr><tr><td>Row after</td><td>x</td><td>y</td></tr></tbody></table><div class="after">After the table</div>
+</body>
+</html>

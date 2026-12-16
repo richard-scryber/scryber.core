@@ -110,7 +110,8 @@ namespace Scryber.Styles.Parsing.Typed
         public static bool TryParseOverflow(string value, out OverflowSplit? split, out OverflowAction? action)
         {
             bool result;
-            if (value == "auto")
+            //'initial' is the CSS initial value of break-inside, which is 'auto'
+            if (value == "auto" || value == "initial")
             {
                 split = OverflowSplit.Any;
                 action = null;
@@ -121,13 +122,6 @@ namespace Scryber.Styles.Parsing.Typed
             {
                 split = OverflowSplit.Never;
                 action = OverflowAction.NewPage;
-
-                result = true;
-            }
-            else if(value == "initial")
-            {
-                action = OverflowAction.Truncate;
-                split = OverflowSplit.Never;
 
                 result = true;
             }
