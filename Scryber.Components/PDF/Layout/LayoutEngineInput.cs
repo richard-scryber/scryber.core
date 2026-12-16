@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Scryber.Components;
 using Scryber.Drawing;
@@ -7,6 +8,11 @@ namespace Scryber.PDF.Layout;
 
 public class LayoutEngineInput : LayoutEngineFormField
 {
+
+    /// <summary>
+    /// The text laid out in place of an empty value - a non-breaking space, which is not collapsed away
+    /// </summary>
+    protected const string EmptyValueProxy = "\u00A0";
 
     protected Size InputSize;
     protected bool HasText = false;
@@ -25,8 +31,28 @@ public class LayoutEngineInput : LayoutEngineFormField
         this.FullStyle.Size.Height = size.Height;
         
         this.InputSize = size;
-        
-        base.DoLayoutComponent();
+
+        //An empty value has no text content, so nothing would build the field's own xObject (and the widget
+        //would have no appearance and be left out). Lay out a single non-breaking space in its place - the
+        //widget's /V was already captured when it was registered, so it stays empty.
+        bool proxyEmpty = string.IsNullOrEmpty(this.Field.Value);
+        if (proxyEmpty)
+            this.Field.Value = EmptyValueProxy;
+
+        try
+        {
+            base.DoLayoutComponent();
+        }
+        finally
+        {
+            //blank the text rather than setting the value back to empty, which would take the text
+            //out of the component tree - and the laid out xObject still belongs to it.
+            if (proxyEmpty)
+            {
+                foreach (var literal in this.Field.Contents.OfType<TextLiteral>())
+                    literal.Text = string.Empty;
+            }
+        }
 
         //For an input we extract the padding and 
         if (null != this.Result)

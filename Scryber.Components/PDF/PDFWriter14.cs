@@ -597,6 +597,48 @@ namespace Scryber.PDF
 
         #endregion
 
+        #region public override PDFObjectRef ReserveObject() + BeginReservedObject(PDFObjectRef reserved)
+
+        /// <summary>
+        /// Allocates a new indirect object in the cross reference table, without making it current.
+        /// </summary>
+        /// <returns>A reference to the reserved object</returns>
+        public override PDFObjectRef ReserveObject()
+        {
+            PDFIndirectObject obj = CreateIndirectObject();
+            this.XRefTable.Append(obj);
+            PDFObjectRef oref = new PDFObjectRef(obj);
+
+            if (this.TraceLog.ShouldLog(TraceLevel.Debug))
+                this.Log(TraceLevel.Debug, "Reserved a new indirect object: " + oref);
+
+            return oref;
+        }
+
+        /// <summary>
+        /// Begins a previously reserved indirect object, making it the current object.
+        /// </summary>
+        /// <param name="reserved">The reference returned from ReserveObject</param>
+        public override void BeginReservedObject(PDFObjectRef reserved)
+        {
+            if (null == reserved)
+                throw new ArgumentNullException(nameof(reserved));
+
+            PDFIndirectObject obj = reserved.Reference as PDFIndirectObject;
+            if (null == obj)
+                throw new ArgumentException("The reference is not for an object reserved by this writer", nameof(reserved));
+            if (obj.Written)
+                throw new InvalidOperationException(Errors.IndirectObjectHasAlreadyBeenWritten);
+
+            this.Stack.Push(obj.ObjectData);
+            this.ReferenceStack.Push(reserved);
+
+            if (this.TraceLog.ShouldLog(TraceLevel.Debug))
+                this.Log(TraceLevel.Debug, "Begun the reserved indirect object: " + reserved);
+        }
+
+        #endregion
+
         #region public override void EndObject()
 
         /// <summary>

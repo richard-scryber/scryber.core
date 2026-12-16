@@ -82,7 +82,8 @@ namespace Scryber.Core.UnitTests.Html
             var fileSpec = fEntry as PDFDictionary;
             Assert.IsNotNull(fileSpec, "/F should be an inline file specification dictionary");
             fileSpec.TryGetValue("F", out var url);
-            Assert.AreEqual("https://example.com/submit", (url as PDFString)?.Value);
+            //#FDF tells Acrobat to read the response as FDF (PDFSubmitFormAction) - it is never sent to the server
+            Assert.AreEqual("https://example.com/submit#FDF", (url as PDFString)?.Value);
             fileSpec.TryGetValue("FS", out var fs);
             Assert.AreEqual("URL", (fs as PDFName)?.Value);
 

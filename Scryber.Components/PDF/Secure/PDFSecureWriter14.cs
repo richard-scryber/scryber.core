@@ -163,6 +163,16 @@ namespace Scryber.PDF.Secure
             return oref;
         }
 
+        /// <summary>
+        /// Overrides the default implementation to push the encryption state for the reserved object, as BeginObject does
+        /// </summary>
+        public override void BeginReservedObject(PDFObjectRef reserved)
+        {
+            base.BeginReservedObject(reserved);
+            PDFObjectEncryptionStream enc = new PDFObjectEncryptionStream(reserved);
+            _encrypters.Push(enc);
+        }
+
         #endregion
 
         #region EndObject()

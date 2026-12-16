@@ -85,6 +85,12 @@ namespace Scryber.PDF
         /// </summary>
         public PDFObjectRef Parent { get; set; }
 
+        /// <summary>
+        /// The form this field was registered in, if any. The field writes the form as its /Parent, so a reader
+        /// builds its full name (form.field) - without it two forms with a field of the same name are one field.
+        /// </summary>
+        public PDFAcrobatFormEntry Form { get; set; }
+
         public PDFAcrobatFormFieldWidget(string name, string value, string defaultValue, FormInputFieldType type, FormFieldOptions options)
         {
             this.Name = name;
@@ -155,9 +161,12 @@ namespace Scryber.PDF
         protected override IEnumerable<PDFObjectRef> DoOutputToPDF(PDFRenderContext context, PDFWriter writer)
         {
             //Get the default font and size required for the DA (default Appearance value)
-            var xObject = this._states[FormFieldAppearanceState.Normal];
-            if (null == xObject)
+            PDFLayoutXObjectRun xObject;
+            if (!this._states.TryGetValue(FormFieldAppearanceState.Normal, out xObject) || null == xObject)
+            {
+                context.TraceLog.Add(TraceLevel.Warning, "AcroForms", "The field '" + this.Name + "' has no normal appearance, so it was not included in the document");
                 return null;
+            }
 
             var parentRenderBounds = Rect.Empty;
             
@@ -199,6 +208,8 @@ namespace Scryber.PDF
             writer.BeginDictionary();
             writer.WriteDictionaryNameEntry("Subtype", "Widget");
             writer.WriteDictionaryStringEntry("T", this.Name);
+            if (null != this.Form)
+                writer.WriteDictionaryObjectRefEntry("Parent", this.Form.GetFormReference(writer));
             
             if (!string.IsNullOrEmpty(this.Value))
             {

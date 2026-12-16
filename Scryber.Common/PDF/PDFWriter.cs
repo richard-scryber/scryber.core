@@ -404,6 +404,26 @@ namespace Scryber.PDF
         public abstract void EndObject();
 
         /// <summary>
+        /// Allocates a new IndirectObject (its number and its place in the cross reference table) without beginning it, so that
+        /// other objects can refer to it before it is written - e.g. a form field's /Parent, written before the parent itself.
+        /// The object must later be begun with BeginReservedObject, and ended as normal.
+        /// </summary>
+        /// <returns>A reference to the reserved object</returns>
+        public virtual PDFObjectRef ReserveObject()
+        {
+            throw new NotSupportedException("This writer does not support reserving objects");
+        }
+
+        /// <summary>
+        /// Begins an IndirectObject previously allocated with ReserveObject. It becomes the CurrentObject, and must be ended with EndObject.
+        /// </summary>
+        /// <param name="reserved">The reference returned from ReserveObject</param>
+        public virtual void BeginReservedObject(PDFObjectRef reserved)
+        {
+            throw new NotSupportedException("This writer does not support reserving objects");
+        }
+
+        /// <summary>
         /// Gets a reference to the last object that was begun (and not ended).
         /// </summary>
         /// <returns></returns>

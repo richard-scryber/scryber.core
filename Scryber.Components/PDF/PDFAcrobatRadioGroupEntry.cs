@@ -106,6 +106,8 @@ namespace Scryber.PDF
             var writer = _writer;
             writer.BeginDictionary();
             writer.WriteDictionaryStringEntry("T", this.Name);
+            if (null != this.ParentForm)
+                writer.WriteDictionaryObjectRefEntry("Parent", this.ParentForm.GetFormReference(writer));
             writer.WriteDictionaryNumberEntry("Ff", (int)this.FieldOptions);
             writer.WriteDictionaryNameEntry("FT", "Btn");
             if (!string.IsNullOrEmpty(selectedValue))

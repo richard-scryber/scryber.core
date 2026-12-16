@@ -106,6 +106,8 @@ namespace Scryber.PDF
                 //Consolidate - standard entries
                 writer.WriteDictionaryNameEntry("Subtype", "Widget");
                 writer.WriteDictionaryStringEntry("T", this.Name);
+                if (null != this.Form)
+                    writer.WriteDictionaryObjectRefEntry("Parent", this.Form.GetFormReference(writer));
                 writer.WriteDictionaryNameEntry("FT", GetFieldTypeName(this.FieldType));
                 writer.WriteDictionaryNumberEntry("Ff", (int)this.FieldOptions);
                 if (null != this.Page && null != this.Page.PageObjectRef)

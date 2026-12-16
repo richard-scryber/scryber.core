@@ -149,9 +149,12 @@ namespace Scryber.PDF.Layout
                 xObject.Close();
                 this.Result = xObject;
                 this.CompleteLineFlow(xObject, pos);
-            }
 
-            this.RegisterAppearances(xObject, pos);
+                this.RegisterAppearances(xObject, pos);
+            }
+            //Otherwise the engine builds its own xObject (LayoutEngineInput, LayoutEngineSelect)
+            //and registers that, with its clip and offset - registering here as well put the
+            //widget on the page's /Annots twice.
         }
 
         /// <summary>

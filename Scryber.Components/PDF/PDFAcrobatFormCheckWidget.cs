@@ -169,6 +169,8 @@ namespace Scryber.PDF
                 else
                 {
                     writer.WriteDictionaryStringEntry("T", this.Name);
+                    if (null != this.Form)
+                        writer.WriteDictionaryObjectRefEntry("Parent", this.Form.GetFormReference(writer));
                     writer.WriteDictionaryNameEntry("V", currentState);
                     writer.WriteDictionaryNumberEntry("Ff", (int)this.FieldOptions);
                     writer.WriteDictionaryNameEntry("FT", GetFieldTypeName(this.FieldType));

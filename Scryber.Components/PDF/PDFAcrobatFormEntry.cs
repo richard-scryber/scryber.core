@@ -14,10 +14,29 @@ namespace Scryber.PDF
         public string Name { get; private set; }
         public PDFAcrobatFormFieldEntryList Fields { get; private set; }
 
+        /// <summary>
+        /// The form this node sits in, if any - a radio group inside a form writes it as its /Parent.
+        /// </summary>
+        public PDFAcrobatFormEntry ParentForm { get; set; }
+
+        private PDFObjectRef _formRef;
+
         public PDFAcrobatFormEntry(string name)
         {
             this.Name = name;
             this.Fields = new PDFAcrobatFormFieldEntryList();
+        }
+
+        /// <summary>
+        /// Returns this form's own object reference, reserving it on first use. A field is written with its page
+        /// (before the /AcroForm tree), and must write this as its /Parent - so the number is reserved by whichever
+        /// field asks first, and the form's own object is written last, in OutputToPDF.
+        /// </summary>
+        internal PDFObjectRef GetFormReference(PDFWriter writer)
+        {
+            if (null == _formRef)
+                _formRef = writer.ReserveObject();
+            return _formRef;
         }
 
         public bool RegisterField(IPDFFormField field, PDFLayoutContext context)
@@ -39,6 +58,7 @@ namespace Scryber.PDF
                 if (null == group)
                 {
                     group = new PDFAcrobatRadioGroupEntry(entry.Name, entry.FieldOptions);
+                    group.ParentForm = this;
                     this.Fields.Add(group);
                 }
 
@@ -48,6 +68,7 @@ namespace Scryber.PDF
             }
             else
             {
+                entry.Form = this;
                 this.Fields.Add(entry);
             }
 
@@ -58,8 +79,7 @@ namespace Scryber.PDF
         {
             if(this.Fields.Count > 0)
             {
-                PDFObjectRef parent = writer.BeginObject();
-
+                //the kids first - normally already written with their pages, so this just returns their references
                 List<PDFObjectRef> children = new List<PDFObjectRef>();
                 foreach (var fld in this.Fields)
                 {
@@ -73,6 +93,9 @@ namespace Scryber.PDF
                     }
                 }
 
+                //then this form's own object, which each kid already names as its /Parent
+                PDFObjectRef parent = this.GetFormReference(writer);
+                writer.BeginReservedObject(parent);
                 writer.BeginDictionary();
                 writer.WriteDictionaryStringEntry("T", this.Name);
                 writer.BeginDictionaryEntry("Kids");
