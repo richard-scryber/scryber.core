@@ -109,9 +109,10 @@ namespace Scryber.PDF
 
                 //WriteBytesToLog(output, "Compressed data");
 #endif
-                //The ZLib algorithm will return null if there is no compression
+                //The ZLib algorithm will return null if the data is too short to compress, or would not get any smaller.
+                //The stream is still declared as FlateDecode, so it must still be valid zlib data - use stored (uncompressed) blocks.
                 if (null == output)
-                    return orig;
+                    return ZLibStored(orig);
                 else
                     return output;
             }
@@ -132,6 +133,58 @@ namespace Scryber.PDF
                 outputStream = null;
                 inputStream = null;
             }
+        }
+
+        /// <summary>
+        /// The largest amount of data a single deflate stored block can hold (RFC 1951 3.2.4)
+        /// </summary>
+        private const int MaxStoredBlockLength = 65535;
+
+        /// <summary>
+        /// Wraps the data, without compressing it, in a valid zlib stream (RFC 1950) made of deflate stored blocks (RFC 1951),
+        /// so that a reader can always inflate a stream declared as FlateDecode.
+        /// </summary>
+        /// <param name="orig">The data to wrap</param>
+        /// <returns>The zlib stream: a 2 byte header, the stored blocks, and the Adler-32 checksum of the data</returns>
+        public static byte[] ZLibStored(byte[] orig)
+        {
+            if (null == orig)
+                orig = new byte[0];
+
+            //each block has a 5 byte header, and there is always at least one (final) block even for empty data.
+            int blockCount = Math.Max(1, (orig.Length + MaxStoredBlockLength - 1) / MaxStoredBlockLength);
+            byte[] output = new byte[2 + (blockCount * 5) + orig.Length + 4];
+
+            //zlib header - deflate with a 32K window, no preset dictionary, fastest (stored) level. 0x7801 is a multiple of 31.
+            int pos = 0;
+            output[pos++] = 0x78;
+            output[pos++] = 0x01;
+
+            int offset = 0;
+            for (int block = 0; block < blockCount; block++)
+            {
+                int len = Math.Min(MaxStoredBlockLength, orig.Length - offset);
+                bool final = block == blockCount - 1;
+
+                output[pos++] = (byte)(final ? 0x01 : 0x00); //BFINAL bit and BTYPE 00 (stored), padded to the byte boundary
+                output[pos++] = (byte)(len & 0xFF);
+                output[pos++] = (byte)((len >> 8) & 0xFF);
+                output[pos++] = (byte)(~len & 0xFF);
+                output[pos++] = (byte)((~len >> 8) & 0xFF);
+
+                Array.Copy(orig, offset, output, pos, len);
+                pos += len;
+                offset += len;
+            }
+
+            //Adler-32 of the uncompressed data, most significant byte first
+            UInt32 adler = Adler32.Checksum(1, orig, 0, orig.Length);
+            output[pos++] = (byte)(adler >> 24);
+            output[pos++] = (byte)(adler >> 16);
+            output[pos++] = (byte)(adler >> 8);
+            output[pos++] = (byte)adler;
+
+            return output;
         }
 
         private static void WriteBytesToLog(byte[] data, string name)
