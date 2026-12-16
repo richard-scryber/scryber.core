@@ -211,14 +211,23 @@ namespace Scryber.PDF
             if (null != this.Form)
                 writer.WriteDictionaryObjectRefEntry("Parent", this.Form.GetFormReference(writer));
             
-            if (!string.IsNullOrEmpty(this.Value))
+            //A password is never stored in the file (PDF 32000 Table 228, the Password flag) - the appearance shows bullets
+            bool isPassword = (this.FieldOptions & FormFieldOptions.Password) == FormFieldOptions.Password;
+            if (isPassword && (!string.IsNullOrEmpty(this.Value) || !string.IsNullOrEmpty(this.DefaultValue)))
             {
-                writer.WriteDictionaryStringEntry("V", this.Value);
+                context.TraceLog.Add(TraceLevel.Message, "AcroForms", "The password field '" + this.Name + "' has a value, which is not written to the document - a password is never stored in a PDF file");
             }
-
-            if(!string.IsNullOrEmpty(this.DefaultValue))
+            else
             {
-                writer.WriteDictionaryStringEntry("DV", this.DefaultValue);
+                if (!string.IsNullOrEmpty(this.Value))
+                {
+                    writer.WriteDictionaryStringEntry("V", this.Value);
+                }
+
+                if (!string.IsNullOrEmpty(this.DefaultValue))
+                {
+                    writer.WriteDictionaryStringEntry("DV", this.DefaultValue);
+                }
             }
 
             writer.WriteDictionaryNumberEntry("Ff", (int)this.FieldOptions);

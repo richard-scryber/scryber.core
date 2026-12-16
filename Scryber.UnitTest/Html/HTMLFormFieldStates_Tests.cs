@@ -27,6 +27,7 @@ namespace Scryber.Core.UnitTests.Html
             public PDFReader Reader;
             public PDFDictionary AcroForm;
             public List<PDFDictionary> Widgets;
+            public byte[] FileData;
         }
 
         private static Rendered Render(string css, string bodyHtml, string fileName)
@@ -39,8 +40,12 @@ namespace Scryber.Core.UnitTests.Html
             doc.SaveAsPDF(stream);
             stream.Flush();
 
+            var data = new MemoryStream();
+            stream.Position = 0;
+            stream.CopyTo(data);
+
             var reader = PDFReader.Create(stream, new Scryber.Logging.DoNothingTraceLog(TraceRecordLevel.Diagnostic));
-            var result = new Rendered() { Reader = reader };
+            var result = new Rendered() { Reader = reader, FileData = data.ToArray() };
 
             var catalog = GetDictionary(reader, reader.DocumentCatalogRef.Reference);
             Assert.IsTrue(catalog.TryGetValue("AcroForm", out var acroForm), "The catalog has an /AcroForm");
@@ -142,7 +147,7 @@ namespace Scryber.Core.UnitTests.Html
 
         [TestMethod()]
         [TestCategory(TestCategory)]
-        public void FieldStates_08_PasswordAppearanceShowsBullets()
+        public void FieldStates_08_PasswordShowsBulletsAndIsNotStored()
         {
             //PDF 32000 Table 228 - a password is shown in an unreadable form, never as its value
             var rendered = Render("", "<input type='password' name='pwd' value='secret' />", "FieldStates_08_Password.pdf");
@@ -158,6 +163,11 @@ namespace Scryber.Core.UnitTests.Html
             Assert.IsFalse(DrawsText(content, "secret"), "The value is not drawn: " + content);
             //six bullets - 0x95 in the WinAnsi encoding of the standard fonts
             Assert.IsTrue(content.Contains("<959595959595") || content.Contains("(\u0095\u0095\u0095\u0095\u0095\u0095"), "A bullet for each character: " + content);
+
+            //and the value is not stored in the file at all
+            Assert.IsFalse(widget.ContainsKey((PDFName)"V"), "No /V for a password");
+            Assert.IsFalse(widget.ContainsKey((PDFName)"DV"), "No /DV for a password");
+            Assert.IsFalse(Encoding.Latin1.GetString(rendered.FileData).Contains("secret"), "The password is nowhere in the (uncompressed) file");
         }
 
         [TestMethod()]
