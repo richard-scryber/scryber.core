@@ -142,6 +142,26 @@ namespace Scryber.Core.UnitTests.Html
 
         [TestMethod()]
         [TestCategory(TestCategory)]
+        public void FieldStates_08_PasswordAppearanceShowsBullets()
+        {
+            //PDF 32000 Table 228 - a password is shown in an unreadable form, never as its value
+            var rendered = Render("", "<input type='password' name='pwd' value='secret' />", "FieldStates_08_Password.pdf");
+
+            var widget = GetWidget(rendered, "pwd");
+            widget.TryGetValue("Ff", out var flags);
+            Assert.AreEqual(8192L, ((PDFNumber)flags).Value & 8192L, "The Password flag");
+
+            var ap = GetAppearances(rendered, widget);
+            Assert.IsTrue(ap.TryGetValue("N", out var normal), "A normal appearance");
+            var content = AssertAppearanceStream(rendered, normal, "The normal appearance");
+
+            Assert.IsFalse(DrawsText(content, "secret"), "The value is not drawn: " + content);
+            //six bullets - 0x95 in the WinAnsi encoding of the standard fonts
+            Assert.IsTrue(content.Contains("<959595959595") || content.Contains("(\u0095\u0095\u0095\u0095\u0095\u0095"), "A bullet for each character: " + content);
+        }
+
+        [TestMethod()]
+        [TestCategory(TestCategory)]
         public void FieldStates_02_TextAreaHasItsOwnAppearance()
         {
             var rendered = Render("", "<textarea name='notes' rows='3' cols='20'>Some notes</textarea>", "FieldStates_02_TextArea.pdf");

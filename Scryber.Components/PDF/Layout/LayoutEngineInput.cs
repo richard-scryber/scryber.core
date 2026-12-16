@@ -14,6 +14,11 @@ public class LayoutEngineInput : LayoutEngineFormField
     /// </summary>
     protected const string EmptyValueProxy = "\u00A0";
 
+    /// <summary>
+    /// The character a password field's appearance shows for each character of its value
+    /// </summary>
+    protected const char PasswordBullet = '\u2022';
+
     protected Size InputSize;
     protected bool HasText = false;
     
@@ -39,6 +44,14 @@ public class LayoutEngineInput : LayoutEngineFormField
         if (proxyEmpty)
             this.Field.Value = EmptyValueProxy;
 
+        //A password is shown as bullets, never as its value (PDF 32000 Table 228, the Password flag)
+        string password = null;
+        if (!proxyEmpty && (this.Field.Options & FormFieldOptions.Password) == FormFieldOptions.Password)
+        {
+            password = this.Field.Value;
+            this.Field.Value = new string(PasswordBullet, password.Length);
+        }
+
         try
         {
             base.DoLayoutComponent();
@@ -51,6 +64,11 @@ public class LayoutEngineInput : LayoutEngineFormField
             {
                 foreach (var literal in this.Field.Contents.OfType<TextLiteral>())
                     literal.Text = string.Empty;
+            }
+            else if (null != password)
+            {
+                foreach (var literal in this.Field.Contents.OfType<TextLiteral>())
+                    literal.Text = password;
             }
         }
 
