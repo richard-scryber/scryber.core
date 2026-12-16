@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Scryber.Components;
@@ -3333,5 +3334,114 @@ namespace Scryber.UnitLayouts
             for (int i = 0; i < expected.Length; i++)
                 StringAssert.Contains(CollectText(flexBlock.Columns[i]), expected[i], $"Column {i} text");
         }
-    }
+    
+        // -----------------------------------------------------------------------
+        // Absolutely positioned children are not flex items (CSS Flexbox 4.1)
+        // -----------------------------------------------------------------------
+
+        private PDFLayoutBlock LayoutFirstFlexBlock(string body, string fileName, string css)
+        {
+            var src = @"<?xml version=""1.0"" encoding=""utf-8"" ?>
+<html xmlns=""http://www.w3.org/1999/xhtml"">
+<head>
+  <style>
+    @page { size: 400pt 400pt; margin: 0; }
+    body  { margin: 0; padding: 0; font-family: Helvetica; font-size: 12pt; }
+    .abs  { position: absolute; right: 0pt; top: 10pt; }
+    " + css + @"
+  </style>
+</head>
+<body>
+" + body + @"
+</body>
+</html>";
+
+            using var doc = Document.Parse(new System.IO.StringReader(src), ParseSourceType.DynamicContent) as Document;
+            using (var ms = DocStreams.GetOutputStream(fileName))
+            {
+                doc.LayoutComplete += Doc_LayoutComplete;
+                doc.SaveAsPDF(ms);
+            }
+
+            Assert.IsNotNull(_layout);
+            var flexBlock = _layout.AllPages[0].ContentBlock.Columns[0].Contents[0] as PDFLayoutBlock;
+            Assert.IsNotNull(flexBlock, "The flex container is the first block on the page");
+            return flexBlock;
+        }
+
+        private static void AssertPositionedChild(PDFLayoutBlock flexBlock)
+        {
+            Assert.IsTrue(flexBlock.HasPositionedRegions, "The absolute child is still laid out, in a positioned region");
+            var positioned = flexBlock.PositionedRegions[0].Contents.OfType<PDFLayoutBlock>().FirstOrDefault();
+            Assert.IsNotNull(positioned, "The positioned region holds the absolute child's block");
+            Assert.AreEqual(PositionMode.Absolute, positioned.Position.PositionMode);
+        }
+
+        [TestCategory(TestCategory), TestMethod()]
+        public void Flex_70_Column_AbsoluteChild_TakesNoSpace()
+        {
+            //the whitespace around the absolute span made a line of its own between the two items
+            var flexBlock = LayoutFirstFlexBlock(@"
+  <div class=""flex"">
+    <span>Before</span>
+    <span class=""abs"">Absolute</span>
+    <span>After</span>
+  </div>", "Flex_70_Column_AbsoluteChild.pdf",
+                ".flex { display: flex; flex-direction: column; position: relative; width: 300pt; }");
+
+            var region = flexBlock.Columns[0];
+            var items = region.Contents.OfType<PDFLayoutBlock>().ToList();
+            Assert.AreEqual(2, items.Count, "Two flex items - the absolute span is not one");
+            //the absolute span leaves only its zero size placeholder in the flow
+            foreach (var other in region.Contents.Where(c => !(c is PDFLayoutBlock)))
+                Assert.AreEqual(0.0, other.Height.PointsValue, 0.01, "Nothing else in the column takes space - " + other.GetType().Name);
+
+            double itemsHeight = items.Sum(i => i.Height.PointsValue);
+            Assert.AreEqual(itemsHeight, region.Height.PointsValue, 0.01, "The column is only as tall as its two items");
+
+            StringAssert.Contains(CollectText(region), "Before");
+            StringAssert.Contains(CollectText(region), "After");
+            AssertPositionedChild(flexBlock);
+        }
+
+        [TestCategory(TestCategory), TestMethod()]
+        public void Flex_71_Row_AbsoluteChild_IsNotAColumn()
+        {
+            //the absolute span took a column of the row, pushing the next item to the end, over it
+            var flexBlock = LayoutFirstFlexBlock(@"
+  <div class=""flex"">
+    <span>Before</span>
+    <span class=""abs"">Absolute</span>
+    <span>After</span>
+  </div>", "Flex_71_Row_AbsoluteChild.pdf",
+                ".flex { display: flex; flex-direction: row; position: relative; width: 300pt; }");
+
+            Assert.AreEqual(2, flexBlock.Columns.Length, "One column for each flex item - not for the absolute span");
+            StringAssert.Contains(CollectText(flexBlock.Columns[0]), "Before");
+            StringAssert.Contains(CollectText(flexBlock.Columns[1]), "After");
+            Assert.IsFalse(CollectText(flexBlock.Columns[1]).Contains("Absolute"), "The absolute span is not in a column");
+            AssertPositionedChild(flexBlock);
+        }
+
+        [TestCategory(TestCategory), TestMethod()]
+        public void Flex_72_ColumnForm_AbsoluteField_TakesNoSpace()
+        {
+            //a form laid out as a flex column, with labels and an absolutely positioned field between them
+            var flexBlock = LayoutFirstFlexBlock(@"
+  <form name=""f"" class=""flex"">
+    <label>First:</label>
+    <label>Last:</label>
+    <input type=""text"" name=""last"" value=""Jane"" class=""abs"" />
+    <label>After:</label>
+  </form>", "Flex_72_ColumnForm_AbsoluteField.pdf",
+                ".flex { display: flex; flex-direction: column; position: relative; width: 300pt; padding: 0pt; margin: 0pt; border: none; }");
+
+            var region = flexBlock.Columns[0];
+            var items = region.Contents.OfType<PDFLayoutBlock>().ToList();
+            Assert.AreEqual(3, items.Count, "Three labels");
+            double itemsHeight = items.Sum(i => i.Height.PointsValue);
+            Assert.AreEqual(itemsHeight, region.Height.PointsValue, 0.01, "No gap for the absolute field");
+            AssertPositionedChild(flexBlock);
+        }
+}
 }

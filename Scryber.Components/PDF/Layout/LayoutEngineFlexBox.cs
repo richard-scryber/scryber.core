@@ -31,6 +31,10 @@ namespace Scryber.PDF.Layout
         // Null = use source order. In wrap mode, set per-row in LayoutWrapRows.
         private List<Component> _orderedItems;
 
+        // The children positioned absolute or fixed. They are not flex items (CSS Flexbox 4.1) - they take no
+        // column or line of the flex layout, and are laid out once, in the first region, against their containing block.
+        private List<Component> _positionedItems;
+
         // Absolute content widths (pts, excluding margins) per flex item for the current row.
         // Set by ComputeColumnWidths so DoLayoutAChild can override percentage widths with the
         // resolved absolute value — the flex algorithm already resolved % against the container,
@@ -516,6 +520,10 @@ namespace Scryber.PDF.Layout
             var ordered = _orderedItems ?? new List<Component>();
             if (_reverseItems)
                 ordered = ListReversed(ordered);
+
+            //absolute and fixed children are not flex items - laid out once, in the first row's first region
+            if (_wrapRowStart <= 0)
+                LayoutPositionedItems();
 
             bool first = true;
             for (int idx = 0; idx < ordered.Count; idx++)
@@ -1176,6 +1184,37 @@ namespace Scryber.PDF.Layout
             };
         }
 
+        /// <summary>
+        /// True if the component is positioned absolute or fixed - out of the flow, so not a flex item.
+        /// </summary>
+        private static bool IsOutOfFlow(Component comp)
+        {
+            var applied = comp.GetAppliedStyle();
+            if (null == applied || !applied.IsValueDefined(StyleKeys.PositionModeKey))
+                return false;
+            var mode = applied.GetValue(StyleKeys.PositionModeKey, PositionMode.Static);
+            return mode == PositionMode.Absolute || mode == PositionMode.Fixed;
+        }
+
+        /// <summary>
+        /// Lays out the absolute and fixed children (which are not flex items) in the current region - they are placed
+        /// against their containing block, so take no space here.
+        /// </summary>
+        private void LayoutPositionedItems()
+        {
+            if (null == _positionedItems)
+                return;
+
+            foreach (var positioned in _positionedItems)
+            {
+                this.DoLayoutAChild(positioned);
+                if (!this.ContinueLayout
+                    || this.DocumentLayout.CurrentPage.IsClosed
+                    || this.DocumentLayout.CurrentPage.CurrentBlock == null)
+                    break;
+            }
+        }
+
         private static bool IsFlexItem(IComponent child)
         {
             // A {{#each}}/{{#with}}/{{#if}} binding component (ForEach/WithHelper/If/Choose,
@@ -1248,6 +1287,7 @@ namespace Scryber.PDF.Layout
             if (container == null || !container.HasContent) return new List<Component>();
 
             var items = new List<(Component comp, int order, int srcIdx)>();
+            _positionedItems = new List<Component>();
             int src   = 0;
             AppendFlexItems(container, items, ref src);
 
@@ -1279,6 +1319,14 @@ namespace Scryber.PDF.Layout
 
                 if (!IsFlexItem(child)) { src++; continue; }
                 var comp = (Component)child;
+
+                if (IsOutOfFlow(comp))
+                {
+                    _positionedItems.Add(comp);
+                    src++;
+                    continue;
+                }
+
                 int order = 0;
                 var applied = comp.GetAppliedStyle();
                 if (applied != null && applied.IsValueDefined(StyleKeys.FlexOrderKey))
@@ -1553,8 +1601,22 @@ namespace Scryber.PDF.Layout
                 full.Size.FullWidth = true;
         }
 
+        /// <summary>
+        /// The children of a flex container are blockified, so whitespace between them never becomes a space on a line
+        /// (in block flow, span whitespace span does). Adding one here put a line of space where an absolutely positioned
+        /// inline child was - the only child left inline - before the next item.
+        /// </summary>
+        protected override void CheckForPrecedingInlineWhitespace(Component current, Style currentFullStyle)
+        {
+        }
+
         protected override void DoLayoutAChild(IComponent comp, Style full)
         {
+            //In a column the children are laid out in the block flow, so whitespace-only text between the items would be
+            //blockified below into a line of its own. It is not a flex item (CSS anonymous flex items), so has no box.
+            if (!_isRowMode && null == _measuringItems && comp is Scryber.ITextLiteral whitespace && string.IsNullOrWhiteSpace(whitespace.Text))
+                return;
+
             BlockifyInlineFlexItem(comp, full);
 
             //Flex items are always blockified per spec. BlockifyInlineFlexItem covers panels; a form
@@ -1572,7 +1634,9 @@ namespace Scryber.PDF.Layout
             //column-direction containers. There's no FullHeight equivalent for row mode's cross
             //axis, so that side stays a no-op as before. Applies to any item type, not just Panel
             //descendants - a blockified <label>/<input> is just as much a flex item as a <div>.
-            if (!_isRowMode && comp is Component itemComp)
+            //(an absolute or fixed child is not a flex item, so it does not stretch either)
+            if (!_isRowMode && comp is Component itemComp
+                && full.Position.PositionMode != PositionMode.Absolute && full.Position.PositionMode != PositionMode.Fixed)
             {
                 var itemStyle = itemComp.GetAppliedStyle();
                 var alignSelf = this.FullStyle.Flex.AlignItems;
