@@ -120,5 +120,28 @@ namespace Scryber.Core.UnitTests.Html
             Assert.IsTrue(RectWidth(widgets["own"]) < 200.0, "The text field keeps its own width: " + RectWidth(widgets["own"]));
             Assert.IsTrue(RectWidth(widgets["send"]) < 100.0, "The button keeps its own width: " + RectWidth(widgets["send"]));
         }
+
+        [TestMethod()]
+        [TestCategory(TestCategory)]
+        public void FieldSizing_04_ButtonsHaveNoDefaultMargin()
+        {
+            //no margins set - push buttons sit flush (as in a browser), other fields keep their 5pt either side
+            var widgets = RenderWidgets(
+                "form { display: flex; flex-direction: column; width: 300pt; padding: 0pt; margin: 0pt; border: none; } " +
+                "input, button { font-size: 10pt; }",
+                "<form name='f'>" +
+                "<input type='text' name='text' value='a' />" +
+                "<input type='submit' name='send' value='Send' />" +
+                "<input type='reset' name='clear' value='Clear' />" +
+                "<input type='button' name='push' value='Push' />" +
+                "<button name='go'>Go</button>" +
+                "</form>",
+                "FieldSizing_04_ButtonMargins.pdf");
+
+            foreach (var name in new[] { "send", "clear", "push", "go" })
+                Assert.AreEqual(300.0, RectWidth(widgets[name]), 0.01, name + " has no margin, so fills the 300pt column");
+
+            Assert.AreEqual(300.0 - 10.0 - 2.0, RectWidth(widgets["text"]), 0.01, "A text field keeps 5pt margins and 1pt padding each side");
+        }
     }
 }

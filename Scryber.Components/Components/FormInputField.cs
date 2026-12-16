@@ -336,8 +336,14 @@ namespace Scryber.Components
             style.Fill.Color = StandardColors.Black;
             
             style.Padding.All = 1;
-            style.Margins.Left = 5;
-            style.Margins.Right = 5;
+
+            //Push buttons (submit, reset, button and <button>) sit flush, as they do in a browser.
+            //The other fields keep a small gap either side.
+            if ((this.Options & FormFieldOptions.Pushbutton) != FormFieldOptions.Pushbutton)
+            {
+                style.Margins.Left = 5;
+                style.Margins.Right = 5;
+            }
             if ((this.Options & FormFieldOptions.MultiLine) != FormFieldOptions.MultiLine)
                 style.Text.WrapText = Text.WordWrap.NoWrap;
             
