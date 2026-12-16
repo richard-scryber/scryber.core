@@ -147,6 +147,26 @@ namespace Scryber.Core.UnitTests.Html
 
         [TestMethod()]
         [TestCategory(TestCategory)]
+        public void FieldStates_10_TextFieldsHaveANormalAppearanceOnly()
+        {
+            //readers other than Acrobat never show a text field's /R or /D - so, for now, :hover and :active are not
+            //drawn for text fields, even when a rule matches
+            var rendered = Render("input:hover, textarea:hover { border-color: red; } input:active, textarea:active { border-color: blue; }",
+                "<input type='text' name='name' value='Jane' /><input type='password' name='pwd' value='x' />" +
+                "<textarea name='notes'>Notes</textarea>",
+                "FieldStates_10_TextNormalOnly.pdf");
+
+            foreach (var name in new[] { "name", "pwd", "notes" })
+            {
+                var ap = GetAppearances(rendered, GetWidget(rendered, name));
+                Assert.IsTrue(ap.ContainsKey((PDFName)"N"), name + " has a normal appearance");
+                Assert.IsFalse(ap.ContainsKey((PDFName)"R"), name + " has no rollover appearance");
+                Assert.IsFalse(ap.ContainsKey((PDFName)"D"), name + " has no down appearance");
+            }
+        }
+
+        [TestMethod()]
+        [TestCategory(TestCategory)]
         public void FieldStates_08_PasswordShowsBulletsAndIsNotStored()
         {
             //PDF 32000 Table 228 - a password is shown in an unreadable form, never as its value

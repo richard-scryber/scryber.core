@@ -106,6 +106,16 @@ public class LayoutEngineInput : LayoutEngineFormField
         }
     }
 
+    /// <summary>
+    /// A text field (text, password, text area) has its normal appearance only. Readers other than Acrobat never
+    /// show a text field's rollover or down appearance, and a copy of the normal one adds nothing - :hover and
+    /// :active are not drawn for text fields, for now.
+    /// </summary>
+    protected override bool WritesStateAppearances
+    {
+        get { return false; }
+    }
+
     #region protected virtual Size CalculateInputSize()
     /// <summary>
     /// Returns the calculated size of the input field including any padding.
