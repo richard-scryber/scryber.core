@@ -3461,5 +3461,24 @@ namespace Scryber.UnitLayouts
             StringAssert.Contains(CollectText(flexBlock.Columns[1]), "After");
             AssertPositionedChild(flexBlock);
         }
+
+        [TestCategory(TestCategory), TestMethod()]
+        public void Flex_74_Row_FirstChildAbsoluteFromSelector_IsNotAColumn()
+        {
+            //positioned by a structural selector - the first item is not a flex item, so the row has two columns
+            var flexBlock = LayoutFirstFlexBlock(@"
+  <div class=""flex"">
+    <span>Absolute</span>
+    <span>Before</span>
+    <span>After</span>
+  </div>", "Flex_74_Row_FirstChildAbsolute.pdf",
+                ".flex > span:first-child { position: absolute; right: 0pt; top: 10pt; } " +
+                ".flex { display: flex; flex-direction: row; position: relative; width: 300pt; }");
+
+            Assert.AreEqual(2, flexBlock.Columns.Length, "One column for each flex item - not for the absolute first child");
+            StringAssert.Contains(CollectText(flexBlock.Columns[0]), "Before");
+            StringAssert.Contains(CollectText(flexBlock.Columns[1]), "After");
+            AssertPositionedChild(flexBlock);
+        }
 }
 }

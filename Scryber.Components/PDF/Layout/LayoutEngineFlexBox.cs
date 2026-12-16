@@ -35,6 +35,11 @@ namespace Scryber.PDF.Layout
         // column or line of the flex layout, and are laid out once, in the first region, against their containing block.
         private List<Component> _positionedItems;
 
+        // The full style of each item (and positioned child) of this container, built once on the style stack and
+        // read by the flex calculations - IsOutOfFlow, GetItemMinWidth, ComputeColumnWidths. Read only: the layout of
+        // each item still builds its own, as DoLayoutAChild changes it (blockify, width, stretch).
+        private Dictionary<Component, Style> _itemFullStyles;
+
         // Absolute content widths (pts, excluding margins) per flex item for the current row.
         // Set by ComputeColumnWidths so DoLayoutAChild can override percentage widths with the
         // resolved absolute value — the flex algorithm already resolved % against the container,
@@ -110,6 +115,7 @@ namespace Scryber.PDF.Layout
                 if (childCount <= 0)
                 {
                     _orderedItems = null;
+                    _itemFullStyles = null;
                     _isRowMode = false;
                     base.DoLayoutBlockComponent(position, columnOptions);
                     return;
@@ -151,6 +157,7 @@ namespace Scryber.PDF.Layout
                     LayoutWrapRows(position, flex, flex.AlignItems, flex.JustifyContent, containerW, colGap);
                     _orderedItems = null;
                     _measuredItemWidths = null;
+                    _itemFullStyles = null;
                     return;
                 }
 
@@ -254,6 +261,7 @@ namespace Scryber.PDF.Layout
 
                 _orderedItems = null;
                 _measuredItemWidths = null;
+                _itemFullStyles = null;
             }
         }
 
@@ -451,25 +459,15 @@ namespace Scryber.PDF.Layout
             if (applied == null)
                 return 0;
 
-            // Push applied onto the stack before building the full style, exactly like the
-            // base engine's own per-child layout does - this is what makes BuildFullStyle
-            // resolve em/ex/rem against this item's real cascaded font (and lets any nested
-            // lookups see the right inherited styles) instead of guessing.
-            this.StyleStack.Push(applied);
-            try
-            {
-                var fullStyle = this.BuildFullStyle(item);
+            // The full style (built once, on the style stack - GetItemFullStyle) resolves em/ex/rem against this item's
+            // real cascaded font, while the raw applied value is kept to resolve % against the flex container.
+            var fullStyle = this.GetItemFullStyle(item);
 
-                if (applied.IsValueDefined(StyleKeys.SizeWidthKey))
-                    return ResolveWidthLikeValue(applied.Size.Width, fullStyle?.Size.Width ?? applied.Size.Width, containerWidthPts);
-                if (applied.IsValueDefined(StyleKeys.FlexBasisKey) && !applied.Flex.BasisAuto)
-                    return ResolveWidthLikeValue(applied.Flex.Basis, fullStyle?.Flex.Basis ?? applied.Flex.Basis, containerWidthPts);
-                return 0;
-            }
-            finally
-            {
-                this.StyleStack.Pop();
-            }
+            if (applied.IsValueDefined(StyleKeys.SizeWidthKey))
+                return ResolveWidthLikeValue(applied.Size.Width, fullStyle?.Size.Width ?? applied.Size.Width, containerWidthPts);
+            if (applied.IsValueDefined(StyleKeys.FlexBasisKey) && !applied.Flex.BasisAuto)
+                return ResolveWidthLikeValue(applied.Flex.Basis, fullStyle?.Flex.Basis ?? applied.Flex.Basis, containerWidthPts);
+            return 0;
         }
 
         /// <summary>
@@ -1191,16 +1189,33 @@ namespace Scryber.PDF.Layout
         /// </summary>
         private bool IsOutOfFlow(Component comp)
         {
-            var applied = comp.GetAppliedStyle();
+            var full = this.GetItemFullStyle(comp);
+            if (null == full)
+                return false;
+            var mode = full.Position.PositionMode;
+            return mode == PositionMode.Absolute || mode == PositionMode.Fixed;
+        }
+
+        /// <summary>
+        /// Returns the full style of an item of this container - built once, with the item's applied style pushed onto
+        /// the style stack as the base engine does for each child (so inherited values, counters, var() and calc() are
+        /// resolved), then held for the rest of this container's layout.
+        /// </summary>
+        private Style GetItemFullStyle(Component item)
+        {
+            if (null == _itemFullStyles)
+                _itemFullStyles = new Dictionary<Component, Style>();
+            else if (_itemFullStyles.TryGetValue(item, out var known))
+                return known;
+
+            var applied = item.GetAppliedStyle();
             if (null != applied)
                 this.StyleStack.Push(applied);
             try
             {
-                var full = this.BuildFullStyle(comp);
-                if (null == full)
-                    return false;
-                var mode = full.Position.PositionMode;
-                return mode == PositionMode.Absolute || mode == PositionMode.Fixed;
+                var full = this.BuildFullStyle(item);
+                _itemFullStyles[item] = full;
+                return full;
             }
             finally
             {
@@ -1301,6 +1316,7 @@ namespace Scryber.PDF.Layout
 
             var items = new List<(Component comp, int order, int srcIdx)>();
             _positionedItems = new List<Component>();
+            _itemFullStyles = null;
             int src   = 0;
             AppendFlexItems(container, items, ref src);
 
@@ -1414,10 +1430,7 @@ namespace Scryber.PDF.Layout
 
                 // Resolve the full computed style (CSS classes + inherited + percentages flattened).
                 var applied = child.GetAppliedStyle();
-                if (applied != null)
-                    this.StyleStack.Push(applied);
-
-                var fullStyle = this.BuildFullStyle(child);
+                var fullStyle = this.GetItemFullStyle(child);
 
                 if (fullStyle != null)
                 {
@@ -1466,9 +1479,6 @@ namespace Scryber.PDF.Layout
 
                     marginTotals[i] = mLeft + mRight;
                 }
-
-                if (applied != null)
-                    this.StyleStack.Pop();
 
                 grows[i]      = grow;
                 shrinks[i]    = shrink;
