@@ -92,8 +92,9 @@ public class FramePDFFileReference : FrameFileReference
             Exception error = null;
             try
             {
-                //We need a seekable stream
-                if (!response.CanSeek)
+                //We need a seekable stream that stays open - the file is read as it is used, after this returns,
+                //and the caller closes the response (a local file's stream included)
+                if (!(response is MemoryStream))
                 {
                     var ms = new MemoryStream();
                     response.CopyTo(ms);

@@ -51,9 +51,13 @@ public abstract class LayoutEngineFrame : IPDFLayoutEngine
         {
             var overlay = this.Frame.OverReference?.FrameFile;
             var overlayRepeat = null == overlay ? FrameOverlayRepeat.None : this.Frame.OverlayRepeat;
-                
-            
+
+
             this.DoAddFramePageReferences(context, fullStyle, fromFile, overlay, overlayRepeat);
+        }
+        catch (PDFFramedFormException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -104,6 +108,8 @@ public abstract class LayoutEngineFrame : IPDFLayoutEngine
 
                 if (null != pageDict)
                 {
+                    this.EnsureNoFormContent(pageDict, fromFile, index);
+                    
                     var pageRef = new PDFModifyPageReference(reference, pageDict, fromFile);
                     this.LayoutDocument.OutputPages.Add(pageRef);
 
@@ -170,6 +176,9 @@ public abstract class LayoutEngineFrame : IPDFLayoutEngine
                                 break;
                         }
                         
+                        if (pageRef.HasOverlay)
+                            this.EnsureNoFormContent(pageRef.OverlayPageDictionary, overlayFile, index);
+                        
                     }
                 }
             }
@@ -182,6 +191,48 @@ public abstract class LayoutEngineFrame : IPDFLayoutEngine
         }
     }
     
+
+    /// <summary>
+    /// A framed PDF may not bring a form with it - no fields, and no annotation that submits, resets or imports
+    /// form data. Its submit address could not be trusted: the frameset author could change it, or pair a real
+    /// organisation's form with an address of their own. This is always an error, whatever the conformance mode.
+    /// </summary>
+    protected virtual void EnsureNoFormContent(PDFDictionary pageDict, PDFFile file, int pageIndex)
+    {
+        if (!pageDict.TryGetValue("Annots", out var annotsEntry))
+            return;
+
+        var annots = Resolve(annotsEntry, file) as PDFArray;
+        if (null == annots)
+            return;
+
+        foreach (var item in annots)
+        {
+            var annot = Resolve(item, file) as PDFDictionary;
+            if (null == annot)
+                continue;
+
+            string found = null;
+            
+            if (annot.TryGetValue("Subtype", out var subtype) && subtype is PDFName subName && subName.Value == "Widget")
+                found = "a form field";
+            else if (annot.TryGetValue("A", out var actionEntry) && Resolve(actionEntry, file) is PDFDictionary action
+                     && action.TryGetValue("S", out var actionType) && actionType is PDFName actionName
+                     && (actionName.Value == "SubmitForm" || actionName.Value == "ResetForm" || actionName.Value == "ImportData"))
+                found = "a " + actionName.Value + " action";
+
+            if (null != found)
+                throw new PDFFramedFormException("The PDF in frame '" + this.Frame.RemoteSource + "' has " + found +
+                                                 " on page " + (pageIndex + 1) + ". A framed PDF cannot contain a form, " +
+                                                 "because the frameset could change where its data is sent. " +
+                                                 "Flatten the form or remove it from the PDF before framing it.");
+        }
+    }
+
+    private static IPDFFileObject Resolve(IPDFFileObject value, PDFFile file)
+    {
+        return value is PDFObjectRef oref ? file.GetContent(oref) : value;
+    }
 
     protected bool TryGetAllPageReferences(PDFLayoutContext context, PDFFile fromFile, out PDFObjectRef[] references)
     {
@@ -314,3 +365,12 @@ public abstract class LayoutEngineFrame : IPDFLayoutEngine
 }
 
 
+/// <summary>
+/// Raised when a PDF used as a frame (or a frame's overlay) contains a form. Always an error.
+/// </summary>
+public class PDFFramedFormException : PDFLayoutException
+{
+    public PDFFramedFormException(string message) : base(message)
+    {
+    }
+}
