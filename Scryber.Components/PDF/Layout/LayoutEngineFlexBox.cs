@@ -1185,15 +1185,28 @@ namespace Scryber.PDF.Layout
         }
 
         /// <summary>
-        /// True if the component is positioned absolute or fixed - out of the flow, so not a flex item.
+        /// True if the component is positioned absolute or fixed - out of the flow, so not a flex item. Read from the
+        /// full style (as DoLayoutAChild sees it, with the component's base style and any var(), calc() or bound
+        /// values) - the applied style alone could disagree, and the child would be both a flex item and positioned.
         /// </summary>
-        private static bool IsOutOfFlow(Component comp)
+        private bool IsOutOfFlow(Component comp)
         {
             var applied = comp.GetAppliedStyle();
-            if (null == applied || !applied.IsValueDefined(StyleKeys.PositionModeKey))
-                return false;
-            var mode = applied.GetValue(StyleKeys.PositionModeKey, PositionMode.Static);
-            return mode == PositionMode.Absolute || mode == PositionMode.Fixed;
+            if (null != applied)
+                this.StyleStack.Push(applied);
+            try
+            {
+                var full = this.BuildFullStyle(comp);
+                if (null == full)
+                    return false;
+                var mode = full.Position.PositionMode;
+                return mode == PositionMode.Absolute || mode == PositionMode.Fixed;
+            }
+            finally
+            {
+                if (null != applied)
+                    this.StyleStack.Pop();
+            }
         }
 
         /// <summary>

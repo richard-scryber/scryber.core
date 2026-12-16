@@ -3443,5 +3443,23 @@ namespace Scryber.UnitLayouts
             Assert.AreEqual(itemsHeight, region.Height.PointsValue, 0.01, "No gap for the absolute field");
             AssertPositionedChild(flexBlock);
         }
+
+        [TestCategory(TestCategory), TestMethod()]
+        public void Flex_73_Row_AbsoluteFromVariable_IsNotAColumn()
+        {
+            //the position is only known from the full style - the applied style has the var(), not 'absolute'
+            var flexBlock = LayoutFirstFlexBlock(@"
+  <div class=""flex"">
+    <span>Before</span>
+    <span class=""byvar"">Absolute</span>
+    <span>After</span>
+  </div>", "Flex_73_Row_AbsoluteFromVariable.pdf",
+                ":root { --pos: absolute; } .byvar { position: var(--pos); right: 0pt; top: 10pt; } " +
+                ".flex { display: flex; flex-direction: row; position: relative; width: 300pt; }");
+
+            Assert.AreEqual(2, flexBlock.Columns.Length, "One column for each flex item - not for the absolute span");
+            StringAssert.Contains(CollectText(flexBlock.Columns[1]), "After");
+            AssertPositionedChild(flexBlock);
+        }
 }
 }
