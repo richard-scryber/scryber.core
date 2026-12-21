@@ -130,6 +130,22 @@ namespace Scryber.PDF.Native
 
         #endregion
 
+        #region public bool IsEncrypted {get;}
+
+        /// <summary>
+        /// Returns true if the file is encrypted (has an /Encrypt entry in its trailer). The engine does not decrypt existing files.
+        /// </summary>
+        public bool IsEncrypted
+        {
+            get
+            {
+                var trailer = this.DocumentTrailer;
+                return null != trailer && trailer.TryGetValue("Encrypt", out var encrypt) && null != encrypt && !(encrypt is PDFNull);
+            }
+        }
+
+        #endregion
+
         #region public bool CanAppend {get;}
 
         /// <summary>

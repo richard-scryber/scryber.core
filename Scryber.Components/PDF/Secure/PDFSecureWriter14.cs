@@ -46,6 +46,16 @@ namespace Scryber.PDF.Secure
                 get { return null != Encrypter; }
             }
 
+            /// <summary>
+            /// The depth of dictionaries in the object data - 1 is the object's own dictionary
+            /// </summary>
+            public int DictionaryDepth { get; set; }
+
+            /// <summary>
+            /// True while the value of the object's own /Length entry (the stream length) is being written
+            /// </summary>
+            public bool WritingStreamLength { get; set; }
+
             public PDFObjectEncryptionStream(PDFObjectRef oref)
             {
                 if (null == oref)
@@ -62,6 +72,8 @@ namespace Scryber.PDF.Secure
         private PerformanceMonitor _monitor;
         private PDFObjectRef _encryptionobject;
         private Stack<PDFObjectEncryptionStream> _encrypters;
+        private bool _writingEncryptionDictionary;
+        private PDFObjectRef _existingEncryptionObject;
 
         #endregion
 
@@ -111,7 +123,7 @@ namespace Scryber.PDF.Secure
         /// <param name="log">The log to write messages to.</param>
         /// <param name="security">The PDFEncrypter to use.</param>
         internal PDFSecureWriter14(Stream stream, TraceLog log, PerformanceMonitor monitor, PDFEncryter security)
-            : base(stream, log)
+            : base(stream, 0, log, GetVersion(DefaultVersion, security))
         {
             if (null == security)
                 throw new ArgumentNullException("security");
@@ -132,7 +144,7 @@ namespace Scryber.PDF.Secure
         /// <param name="log">The log to write messages to.</param>
         /// <param name="security">The PDFEncrypter to use.</param>
         internal PDFSecureWriter14(Stream stream, int generation, TraceLog log, PerformanceMonitor monitor, Version vers, PDFEncryter security)
-            : base(stream, generation, log, vers)
+            : base(stream, generation, log, GetVersion(vers, security))
         {
             if (null == security)
                 throw new ArgumentNullException("security");
@@ -147,6 +159,104 @@ namespace Scryber.PDF.Secure
         //
         // overrides
         //
+
+        #region private static Version GetVersion(Version requested, PDFEncryter security)
+
+        /// <summary>
+        /// Returns the requested PDF version, raised to the minimum the security handler needs
+        /// </summary>
+        private static Version GetVersion(Version requested, PDFEncryter security)
+        {
+            if (null == security)
+                throw new ArgumentNullException("security");
+
+            Version min = security.MinimumPDFVersion;
+            if (null == requested)
+                return min ?? DefaultVersion;
+            else if (null != min && min > requested)
+                return min;
+            else
+                return requested;
+        }
+
+        #endregion
+
+        #region protected override void ValidateExistingFile(PDFFile orig)
+
+        /// <summary>
+        /// A secure writer can only update a file it encrypted itself (the appended trace log) - the update is encrypted with
+        /// the same key and keeps the file's encryption dictionary. Any other encrypted file is an error (the engine does not
+        /// read encrypted files), and so is an unencrypted one, because encryption covers the whole file.
+        /// </summary>
+        protected override void ValidateExistingFile(PDFFile orig)
+        {
+            if (!orig.IsEncrypted)
+                throw new PDFSecurityException("A password or restrictions cannot be added to an update of an existing PDF file that is not encrypted, as encryption applies to the whole file.");
+
+            var encryptRef = orig.DocumentTrailer["Encrypt"] as PDFObjectRef;
+            if (null == encryptRef || !IsOwnEncryption(orig, encryptRef))
+                throw new PDFSecurityException("The existing PDF file being added to is encrypted (password protected), and the engine cannot read or update encrypted PDF files. Use a copy of the file without a password.");
+
+            _existingEncryptionObject = encryptRef;
+        }
+
+        /// <summary>
+        /// Returns true if the file's encryption dictionary was written by this writer's encrypter (same handler, and the same /U and /O values)
+        /// </summary>
+        private bool IsOwnEncryption(PDFFile orig, PDFObjectRef encryptRef)
+        {
+            var dict = orig.GetContent(encryptRef) as PDFDictionary;
+            if (null == dict)
+                return false;
+
+            if (!(dict["V"] is PDFNumber v) || v.Value != this.Security.EncryptionVersion)
+                return false;
+            if (!(dict["R"] is PDFNumber r) || r.Value != this.Security.EncryptionRevision)
+                return false;
+
+            return SameBytes(dict["U"] as PDFString, this.Security.UserHash) && SameBytes(dict["O"] as PDFString, this.Security.OwnerHash);
+        }
+
+        private static bool SameBytes(PDFString value, byte[] expected)
+        {
+            if (null == value || null == value.Value || null == expected)
+                return false;
+
+            //strings are read with one character for each byte
+            byte[] actual = System.Text.Encoding.Latin1.GetBytes(value.Value);
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(actual, expected);
+        }
+
+        #endregion
+
+        #region public override void WriteCatalogExtensions()
+
+        /// <summary>
+        /// Declares the Adobe extension level the security handler needs (AES-256 is ADBE level 8 of PDF 1.7)
+        /// </summary>
+        public override bool WriteCatalogExtensions()
+        {
+            bool written = base.WriteCatalogExtensions();
+
+            int level = this.Security.AdobeExtensionLevel;
+            if (level > 0)
+            {
+                this.BeginDictionaryEntry("Extensions");
+                this.BeginDictionary();
+                this.BeginDictionaryEntry("ADBE");
+                this.BeginDictionary();
+                this.WriteDictionaryNameEntry("BaseVersion", "1.7");
+                this.WriteDictionaryNumberEntry("ExtensionLevel", level);
+                this.EndDictionary();
+                this.EndDictionaryEntry();
+                this.EndDictionary();
+                this.EndDictionaryEntry();
+                written = true;
+            }
+            return written;
+        }
+
+        #endregion
 
         #region BeginObject(string name)
 
@@ -223,7 +333,25 @@ namespace Scryber.PDF.Secure
         /// <remarks>A reference to the written encrypt object is held so that it can be output on the trailer dictionary later on</remarks>
         public override void CloseDocument(PDFDocumentID documentid)
         {
-            PDFObjectRef enc = this.Security.WriteTo(this);
+            PDFObjectRef enc;
+            if (null != _existingEncryptionObject)
+            {
+                //an update to a file this encrypter wrote keeps the file's own encryption dictionary
+                enc = _existingEncryptionObject;
+            }
+            else
+            {
+                //the encryption dictionary has its own /Length (the key length), and is not encrypted
+                _writingEncryptionDictionary = true;
+                try
+                {
+                    enc = this.Security.WriteTo(this);
+                }
+                finally
+                {
+                    _writingEncryptionDictionary = false;
+                }
+            }
             _encryptionobject = enc;
             base.CloseDocument(documentid);
         }
@@ -279,6 +407,76 @@ namespace Scryber.PDF.Secure
 
         #endregion
 
+
+        #region stream lengths - BeginDictionary, EndDictionary, BeginDictionaryEntry, EndDictionaryEntry, WriteNumber
+
+        //
+        // Callers write a stream's /Length from the plain data. A cipher that changes the length (AES adds an IV and padding)
+        // needs the encrypted length instead, so the value of the object's own /Length entry is converted as it is written.
+        //
+
+        private PDFObjectEncryptionStream CurrentObjectDictionary
+        {
+            get
+            {
+                if (_encrypters.Count == 0 || _writingEncryptionDictionary)
+                    return null;
+                var current = _encrypters.Peek();
+                return current.InsideStream ? null : current;
+            }
+        }
+
+        public override void BeginDictionary()
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.DictionaryDepth++;
+            base.BeginDictionary();
+        }
+
+        public override void EndDictionary()
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.DictionaryDepth--;
+            base.EndDictionary();
+        }
+
+        public override void BeginDictionaryEntry(string name)
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.WritingStreamLength = current.DictionaryDepth == 1 && name == "Length";
+            base.BeginDictionaryEntry(name);
+        }
+
+        public override void EndDictionaryEntry()
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current)
+                current.WritingStreamLength = false;
+            base.EndDictionaryEntry();
+        }
+
+        public override void WriteNumber(int value)
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current && current.WritingStreamLength)
+                base.WriteNumber(this.Security.GetEncryptedLength(value));
+            else
+                base.WriteNumber(value);
+        }
+
+        public override void WriteNumber(long value)
+        {
+            var current = CurrentObjectDictionary;
+            if (null != current && current.WritingStreamLength)
+                base.WriteNumber(this.Security.GetEncryptedLength(value));
+            else
+                base.WriteNumber(value);
+        }
+
+        #endregion
 
         #region public override void WriteStringLiteral(string value, Scryber.FontEncoding encoding)
 
@@ -366,11 +564,8 @@ namespace Scryber.PDF.Secure
         /// <param name="disposing"></param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing)
-            {
-                if (null != _security)
-                    _security.Dispose();
-            }
+            //the encrypter (and its key) belongs to the writer factory, as one save can use more than one writer
+            //(the document, then the appended trace log as an update) - the factory clears it when it is disposed.
             base.Dispose(disposing);
         }
 
@@ -393,6 +588,19 @@ namespace Scryber.PDF.Secure
         protected override PDFWriter DoGetInstance(Document forDoc, Stream stream, int generation, PDFDocumentRenderOptions options, TraceLog log, PerformanceMonitor monitor)
         {
             return new PDFSecureWriter14(stream, log, monitor, this._enc);
+        }
+
+        /// <summary>
+        /// Clears the encrypter's keys - the factory owns the encrypter, as every writer it creates for the document uses the same one
+        /// </summary>
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && null != _enc)
+            {
+                _enc.Dispose();
+                _enc = null;
+            }
+            base.Dispose(disposing);
         }
     }
 }

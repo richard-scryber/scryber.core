@@ -38,6 +38,20 @@ namespace Scryber.PDF
 
         #endregion
 
+        #region public virtual void WriteCatalogExtensions()
+
+        /// <summary>
+        /// Writes the catalog's /Extensions entry (ISO 32000-2, 7.12) when the output uses a developer extension - for example the
+        /// AES-256 security handler is Adobe extension level 8 of PDF 1.7. The default writes nothing.
+        /// Called while the document catalog dictionary is being written. Returns true if an /Extensions entry was written.
+        /// </summary>
+        public virtual bool WriteCatalogExtensions()
+        {
+            return false;
+        }
+
+        #endregion
+
         #region PDFXRefTable XRefTable {get;}
 
         private PDFXRefTable _xreftable;

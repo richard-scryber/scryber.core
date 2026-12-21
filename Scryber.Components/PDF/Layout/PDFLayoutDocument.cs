@@ -608,12 +608,18 @@ namespace Scryber.PDF.Layout
         /// <param name="context"></param>
         /// <param name="writer"></param>
         /// <returns></returns>
+        /// <summary>
+        /// True once the writer has written the catalog's /Extensions entry, so an update does not copy the original's as well
+        /// </summary>
+        protected bool CatalogExtensionsWritten { get; private set; }
+
         protected virtual PDFObjectRef WriteCatalog(PDFRenderContext context, PDFWriter writer)
         {
             
             PDFObjectRef catalog = writer.BeginObject("Catalog");
             writer.BeginDictionary();
             writer.WriteDictionaryNameEntry("Type", "Catalog");
+            this.CatalogExtensionsWritten = writer.WriteCatalogExtensions();
 
             WriteCatalogEntries(context, writer);
 

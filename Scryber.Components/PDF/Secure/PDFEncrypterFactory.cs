@@ -50,7 +50,7 @@ namespace Scryber.PDF.Secure
         }
 
 
-        internal PDFEncryter InitEncrypter(SecureString ownerpassword, SecureString userpassword, PDFDocumentID documentid, PermissionFlags protection, PerformanceMonitor monitor)
+        internal PDFEncryter InitEncrypter(SecureString ownerpassword, SecureString userpassword, PDFDocumentID documentid, PermissionFlags protection, PerformanceMonitor monitor, TraceLog log = null)
         {
             IDisposable dur = null;
 
@@ -65,9 +65,10 @@ namespace Scryber.PDF.Secure
             {
                 if (null != monitor)
                     dur = monitor.Record(PerformanceMonitorType.Encrypting_Streams, "Key creation");
+                this.Log = log;
 
-                owner = ConvertToPaddedBytes(ownerpassword);
-                user = ConvertToPaddedBytes(userpassword);
+                owner = PreparePassword(ownerpassword);
+                user = PreparePassword(userpassword);
                 info = this.InitEncrypter(owner, user, documentid, protection);
             }
             catch (Exception ex)
@@ -83,13 +84,14 @@ namespace Scryber.PDF.Secure
 
                 if (null != dur)
                     dur.Dispose();
+                this.Log = null;
             }
 
             return info;
         }
 
 
-        internal PDFEncryter InitEncrypter(string ownerpassword, string userpassword, PDFDocumentID documentid, PermissionFlags protection, PerformanceMonitor monitor)
+        internal PDFEncryter InitEncrypter(string ownerpassword, string userpassword, PDFDocumentID documentid, PermissionFlags protection, PerformanceMonitor monitor, TraceLog log = null)
         {
             IDisposable dur = null;
 
@@ -104,9 +106,10 @@ namespace Scryber.PDF.Secure
             {
                 if (null != monitor)
                     dur = monitor.Record(PerformanceMonitorType.Encrypting_Streams, "Key creation");
+                this.Log = log;
 
-                owner = ConvertToPaddedBytes(ownerpassword);
-                user = ConvertToPaddedBytes(userpassword);
+                owner = PreparePassword(ownerpassword);
+                user = PreparePassword(userpassword);
                 info = this.InitEncrypter(owner, user, documentid, protection);
             }
             catch (Exception ex)
@@ -122,6 +125,7 @@ namespace Scryber.PDF.Secure
 
                 if (null != dur)
                     dur.Dispose();
+                this.Log = null;
             }
 
             return info;
@@ -136,6 +140,11 @@ namespace Scryber.PDF.Secure
         /// <param name="documentid"></param>
         /// <returns></returns>
         protected abstract PDFEncryter InitEncrypter(byte[] paddedownerpassword, byte[] paddeduserpassword, PDFDocumentID documentid, PermissionFlags protection);
+
+        /// <summary>
+        /// The log the factory can write warnings to while the encrypter is created (set for the duration of InitEncrypter)
+        /// </summary>
+        protected TraceLog Log { get; private set; }
 
 
 
@@ -214,16 +223,15 @@ namespace Scryber.PDF.Secure
 
         #endregion
 
-        #region protected byte[] ConvertToPaddedBytes(SecureString str) + 2 overloads
+        #region protected byte[] PreparePassword(SecureString str) + 2 overloads, and ConvertToPaddedBytes(char[] chars)
 
         /// <summary>
-        /// Converts the secure string to a byte[] padded to a maximum 32 bytes
+        /// Converts the secure string to the password bytes the security handler uses (see PreparePassword(char[]))
         /// </summary>
         /// <param name="str"></param>
         /// <returns></returns>
-        protected byte[] ConvertToPaddedBytes(SecureString str)
+        protected byte[] PreparePassword(SecureString str)
         {
-            byte[] padded = new byte[PaddedPasswordStringLength];
             if (null != str && str.Length > 0)
             {
                 IntPtr passwordPointer = IntPtr.Zero;
@@ -242,10 +250,9 @@ namespace Scryber.PDF.Secure
                     if (passwordPointer != IntPtr.Zero)
                         System.Runtime.InteropServices.Marshal.ZeroFreeBSTR(passwordPointer);
                 }
-                //only the first 32 characters of a password are used
                 try
                 {
-                    return ConvertToPaddedBytes(passwordChars);
+                    return PreparePassword(passwordChars);
                 }
                 finally
                 {
@@ -253,14 +260,13 @@ namespace Scryber.PDF.Secure
                 }
             }
 
-            for (int count = 0; count < PaddedPasswordStringLength; count++)
-            {
-                padded[count] = _padding[count];
-            }
-            return padded;
+            return PreparePassword((char[])null);
         }
 
-        protected byte[] ConvertToPaddedBytes(string str)
+        /// <summary>
+        /// Converts the string to the password bytes the security handler uses (see PreparePassword(char[]))
+        /// </summary>
+        protected byte[] PreparePassword(string str)
         {
             char[] all = null;
             try
@@ -268,12 +274,21 @@ namespace Scryber.PDF.Secure
                 if (!string.IsNullOrEmpty(str))
                     all = str.ToCharArray();
 
-                return ConvertToPaddedBytes(all);
+                return PreparePassword(all);
             }
             finally
             {
                 ZeroArray(all);
             }
+        }
+
+        /// <summary>
+        /// Converts the password characters (null or empty for no password) to the bytes the security handler uses.
+        /// The default is the RC4 handlers' Latin-1 bytes, padded to 32 (only the first 32 characters of a password are used).
+        /// </summary>
+        protected virtual byte[] PreparePassword(char[] chars)
+        {
+            return ConvertToPaddedBytes(chars);
         }
 
         protected byte[] ConvertToPaddedBytes(char[] chars)
@@ -368,12 +383,14 @@ namespace Scryber.PDF.Secure
         /// <returns></returns>
         internal static PDFEncrypterFactory CreateFactory(int version, int revison)
         {
-            if (version == 1 && revison == 2)
+            if (version == 5 && revison == 6)
+                return new PDFEncrypterV5R6Factory();
+            else if (version == 1 && revison == 2)
                 return new PDFEncrypterV1R2Factory();
             else if (version == 2 && revison == 3)
                 return new PDFEncrypterV2R3Factory(PDFEncrypterV2R3.StandardKeyLength);
             else
-                throw new ArgumentOutOfRangeException("version,revision", "Only version 1.2 or 2.3 are supported");
+                throw new ArgumentOutOfRangeException("version,revision", "Only version 1.2, 2.3 or 5.6 are supported");
         }
 
         #endregion
