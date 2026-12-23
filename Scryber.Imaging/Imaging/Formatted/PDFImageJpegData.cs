@@ -17,24 +17,64 @@ namespace Scryber.Imaging.Formatted
         private byte[] CompressedData { get; }
 
 
-        internal PDFImageJpegData(string source, PDFImageJpegMetadata metadata, byte[] compressedData)
-           : base(source, metadata.PixelWidth, metadata.PixelHeight)
-        {
-            if (null == metadata)
-                throw new ArgumentNullException(nameof(metadata));
+        /// <summary>JPEG files without a resolution have always been taken as 96 pixels per inch.</summary>
+        public const int DefaultResolution = 96;
 
-            this.CompressedData = compressedData;
+        /// <summary>A JFIF aspect ratio is not a resolution - such files have always been taken as 72 pixels per inch.</summary>
+        public const int AspectOnlyResolution = 72;
+
+        /// <summary>The header read without a decoder, or null when the image was loaded by an image decoder.</summary>
+        private Readers.JpegHeaderInfo HeaderInfo { get; }
+
+        /// <summary>
+        /// The JPEG data embedded as it is, with the details from its headers - no decoder is used.
+        /// </summary>
+        internal PDFImageJpegData(string source, Readers.JpegHeaderInfo info, ImageEXIFMap exif, byte[] compressedData)
+            : base(source, info.Width, info.Height)
+        {
+            this.HeaderInfo = info ?? throw new ArgumentNullException(nameof(info));
+            this.CompressedData = compressedData ?? throw new ArgumentNullException(nameof(compressedData));
             this.Filters = new IStreamFilter[] { new PDFImageJpegStreamFilter() };
-            this.InitPixelData(
-                metadata.HasAlpha,
-                metadata.ColorSpace,
-                metadata.BitsPerColor,
-                metadata.ColorsPerSample,
-                metadata.HorizontalResolution,
-                metadata.VerticalResolution,
-                metadata.ResolutionUnits);
+            this.ExifMetadata = exif;
+
+            GetResolution(info, exif, out var hres, out var vres);
+            this.SetPixelData(false, info.ColorSpace, info.Precision, info.Components * info.Precision, hres, vres);
         }
 
+        /// <summary>
+        /// The resolution in pixels per inch: JFIF dots per inch or cm first, then EXIF's X and Y resolution, then 72 if
+        /// JFIF gives only an aspect ratio, and 96 with nothing at all.
+        /// </summary>
+        private static void GetResolution(Readers.JpegHeaderInfo info, ImageEXIFMap exif, out int horizontal, out int vertical)
+        {
+            if ((info.JfifUnits == 1 || info.JfifUnits == 2) && info.JfifDensityX > 0 && info.JfifDensityY > 0)
+            {
+                double scale = info.JfifUnits == 2 ? 2.54 : 1.0;
+                horizontal = (int)Math.Round(info.JfifDensityX * scale);
+                vertical = (int)Math.Round(info.JfifDensityY * scale);
+                return;
+            }
+
+            if (null != exif && exif.Get("XResolution") is ImageEXIFValueNumber x && exif.Get("YResolution") is ImageEXIFValueNumber y
+                && x.Value > 0 && y.Value > 0 && !double.IsInfinity(x.Value) && !double.IsInfinity(y.Value))
+            {
+                //ResolutionUnit 3 is centimetres, otherwise inches
+                double scale = exif.Get("ResolutionUnit") is ImageEXIFValueNumber unit && unit.Value == 3 ? 2.54 : 1.0;
+                horizontal = (int)Math.Round(x.Value * scale);
+                vertical = (int)Math.Round(y.Value * scale);
+                return;
+            }
+
+            if (info.JfifUnits == 0)
+            {
+                horizontal = AspectOnlyResolution;
+                vertical = AspectOnlyResolution;
+                return;
+            }
+
+            horizontal = DefaultResolution;
+            vertical = DefaultResolution;
+        }
 
         public PDFImageJpegData(Image image, string source, byte[] compressedData)
             : base(image, source)
@@ -60,6 +100,41 @@ namespace Scryber.Imaging.Formatted
         {
             //We override any defalte filters on the request to render
             return base.Render(name, this.Filters, context, writer);
+        }
+
+        protected override void WriteImageInformation(IStreamFilter[] filters, ContextBase context, PDFWriter writer)
+        {
+            if (null == this.HeaderInfo)
+            {
+                //loaded by an image decoder - as before
+                base.WriteImageInformation(filters, context, writer);
+                return;
+            }
+
+            writer.WriteDictionaryNumberEntry("Width", this.PixelWidth);
+            writer.WriteDictionaryNumberEntry("Height", this.PixelHeight);
+
+            switch (this.HeaderInfo.Components)
+            {
+                case 1:
+                    writer.WriteDictionaryNameEntry("ColorSpace", "DeviceGray");
+                    break;
+                case 4:
+                    writer.WriteDictionaryNameEntry("ColorSpace", "DeviceCMYK");
+                    //Adobe's CMYK JPEGs hold the values inverted
+                    if (this.HeaderInfo.HasAdobeMarker)
+                    {
+                        writer.BeginDictionaryEntry("Decode");
+                        writer.WriteArrayNumberEntries(true, 1, 0, 1, 0, 1, 0, 1, 0);
+                        writer.EndDictionaryEntry();
+                    }
+                    break;
+                default:
+                    writer.WriteDictionaryNameEntry("ColorSpace", "DeviceRGB");
+                    break;
+            }
+
+            writer.WriteDictionaryNumberEntry("BitsPerComponent", this.HeaderInfo.Precision);
         }
 
         protected override long DoRenderImageData(IStreamFilter[] filters, ContextBase context, PDFWriter writer)
@@ -109,28 +184,6 @@ namespace Scryber.Imaging.Formatted
             }
             
             
-        }
-
-        internal class PDFImageJpegMetadata
-        {
-
-            public int PixelWidth { get; set; }
-
-            public int PixelHeight { get; set; }
-
-            public bool HasAlpha { get; set; }
-
-            public ColorSpace ColorSpace { get; set; }
-
-            public int BitsPerColor { get; set; }
-
-            public int ColorsPerSample { get; set; }
-
-            public double HorizontalResolution { get; set; }
-
-            public double VerticalResolution { get; set; }
-
-            public PixelResolutionUnit ResolutionUnits { get; set; }
         }
 
 

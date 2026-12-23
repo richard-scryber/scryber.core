@@ -39,7 +39,8 @@ namespace Scryber.Core.UnitTests.Html
             else
                 Assert.IsFalse(img.ImageData.HasAlpha);
 
-            Assert.IsFalse(img.ImageData.IsPrecompressedData);
+            //a PNG without alpha is embedded as it is (its own FlateDecode data), one with alpha is decoded and split
+            Assert.AreEqual(!hasAlpha, img.ImageData.IsPrecompressedData);
 
             if (compressed)
             {

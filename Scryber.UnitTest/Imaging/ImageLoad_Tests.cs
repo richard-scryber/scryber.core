@@ -1121,7 +1121,8 @@ namespace Scryber.Core.UnitTests.Imaging
             Assert.IsNotNull(image);
             Assert.AreEqual(imgSizeX, image.PixelWidth);
             Assert.AreEqual(imgSizeY, image.PixelHeight);
-            Assert.AreEqual(bitsPerPixel, image.BitsPerColor * image.ColorsPerSample);
+            Assert.AreEqual(8, image.BitsPerColor);
+            Assert.AreEqual(bitsPerPixel, image.ColorsPerSample, "ColorsPerSample is the bits across the colours - 3 x 8");
             Assert.AreEqual(resolutionX, image.HorizontalResolution);
             Assert.AreEqual(resolutionY, image.VerticalResolution);
 

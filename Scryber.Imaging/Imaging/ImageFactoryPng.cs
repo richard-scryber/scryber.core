@@ -30,6 +30,10 @@ namespace Scryber.Imaging
 
         protected override ImageData DoLoadRawImageData(IDocument document, IComponent owner, byte[] rawData, MimeType type)
         {
+            var builtIn = this.TryCreateBuiltInImageData(rawData, document.GetIncrementID(ObjectTypes.ImageData) + ".png");
+            if (null != builtIn)
+                return builtIn;
+
             var span = new ReadOnlySpan<byte>(rawData);
             var img = Image.Load(span);
             var meta =  img.Metadata.GetFormatMetadata(PngFormat.Instance);
@@ -81,7 +85,23 @@ namespace Scryber.Imaging
 
         protected override ImageData DoDecodeImageData(Stream stream, IDocument document, IComponent owner, string path)
         {
-            var img = Image.Load(stream);
+            byte[] bytes;
+            if (stream is MemoryStream ms)
+                bytes = ms.ToArray();
+            else
+            {
+                using (var copy = new MemoryStream())
+                {
+                    stream.CopyTo(copy);
+                    bytes = copy.ToArray();
+                }
+            }
+
+            var builtIn = this.TryCreateBuiltInImageData(bytes, path);
+            if (null != builtIn)
+                return builtIn;
+
+            var img = Image.Load(bytes);
             var  meta = img.Metadata.GetFormatMetadata(PngFormat.Instance);
             ImageData data = null;
 
@@ -127,6 +147,21 @@ namespace Scryber.Imaging
 
 
             return data;
+        }
+
+        /// <summary>
+        /// A PNG that is not interlaced and has 8 bits or fewer per sample is written without an image decoder - see
+        /// PDFImagePngData. Returns null for any other PNG, which goes to the image decoder.
+        /// </summary>
+        protected virtual ImageData TryCreateBuiltInImageData(byte[] data, string source)
+        {
+            var info = Readers.PngFileReader.Read(data);
+            if (null == info)
+                return null;
+
+            var result = new PDFImagePngData(source, info);
+            result.ExifMetadata = Readers.ExifReader.Read(info.Exif);
+            return result;
         }
 
         private ImageData CreatePngImageDataWithFallback(Image image, string source, int depth, bool hasAlpha, ColorSpace colorSpace)

@@ -1250,10 +1250,21 @@ namespace Scryber.PDF
         #region public void WriteStringHex(byte[] value)
 
         /// <summary>
-        /// Writes the bytes as a hexadecimal string
+        /// Writes the bytes as a hexadecimal string, exactly as given - never encrypted. For a string of the document's
+        /// content use WriteStringBytes.
         /// </summary>
         /// <param name="value"></param>
         public abstract void WriteStringHex(byte[] value);
+
+        /// <summary>
+        /// Writes the bytes as a string that is part of the document's content (an image's palette, say) - encrypted,
+        /// like any other string, when the document is.
+        /// </summary>
+        /// <param name="value"></param>
+        public virtual void WriteStringBytes(byte[] value)
+        {
+            this.WriteStringHex(value);
+        }
 
         #endregion
 

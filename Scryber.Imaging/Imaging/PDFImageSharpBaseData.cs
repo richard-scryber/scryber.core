@@ -47,6 +47,19 @@ namespace Scryber.Imaging
         }
 
         /// <summary>
+        /// Sets the pixel details for image data that was read without a decoder - the resolutions are in pixels per inch.
+        /// </summary>
+        protected void SetPixelData(bool hasAlpha, ColorSpace color, int bitsPerColor, int colorsPerSample, int horizontalResolution, int verticalResolution)
+        {
+            this.ColorSpace = color;
+            this.HasAlpha = hasAlpha;
+            this.BitsPerColor = bitsPerColor;
+            this.ColorsPerSample = colorsPerSample;
+            this.HorizontalResolution = horizontalResolution;
+            this.VerticalResolution = verticalResolution;
+        }
+
+        /// <summary>
         /// Used by the ImageFactories after the image has loaded to update the format.
         /// </summary>
         /// <param name="imageFormat"></param>
@@ -337,6 +350,8 @@ namespace Scryber.Imaging
         {
             if (null == filters || filters.Length == 0)
                 return false;
+            else if (this.IsPrecompressedData)
+                return true; //the data is written as it is, so its filter always applies - even when it is FlateDecode
             else if (filters.Length == 1 && filters[0].FilterName == PDFDeflateStreamFilter.DefaultFilterName)
                 return dataLength != filteredLength;
             else

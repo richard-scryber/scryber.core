@@ -478,6 +478,28 @@ namespace Scryber.PDF.Secure
 
         #endregion
 
+        #region public override void WriteStringBytes(byte[] value)
+
+        /// <summary>
+        /// Overrides the base implementation to encrypt the bytes if they are not a part of an object stream
+        /// </summary>
+        public override void WriteStringBytes(byte[] value)
+        {
+            PDFObjectEncryptionStream encrypting = this.AssertEncrypterStream;
+
+            if (encrypting.InsideStream == false)
+            {
+                if (encrypting.HasEncrypter == false)
+                    encrypting.Encrypter = this.CreateEncryptionFilter(encrypting.ObjectRef);
+                this.WriteStringHex(encrypting.Encrypter.FilterStream(value));
+            }
+            else
+                //in an object stream - encrypted with the whole stream when the indirect object closes
+                base.WriteStringBytes(value);
+        }
+
+        #endregion
+
         #region public override void WriteStringLiteral(string value, Scryber.FontEncoding encoding)
 
 
