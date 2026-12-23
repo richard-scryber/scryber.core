@@ -109,5 +109,36 @@ namespace Scryber.Core.UnitTests.Binding
             Assert.AreEqual("2024-02-01 ", Render(iso, new { d = "01/02/2024" }, German), "day first in German");
             Assert.AreEqual("2024-01-02 ", Render(iso, new { d = "01/02/2024" }, "en-US"), "month first in English");
         }
+
+        [TestMethod]
+        public void ExpressionCulture_07_CachedExpressionUsesTheCultureItIsEvaluatedIn()
+        {
+            //the release build caches compiled expressions by their text - a cached expression must still format in
+            //the culture of each render, not the culture it was first compiled in
+            var factory = new Scryber.Binding.BindingCalcExpressionFactory(true, Scryber.Expressive.ExpressiveOptions.IgnoreCaseForParsing);
+            var current = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(Dutch);
+                var first = factory.CreateExpression("string(1.5, 'N2')");
+                Assert.AreEqual("1,50", first.Evaluate(new System.Collections.Generic.Dictionary<string, object>()));
+
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-GB");
+                var second = factory.CreateExpression("string(1.5, 'N2')");
+                Assert.AreSame(first, second, "the expression is cached");
+                Assert.AreEqual("1.50", second.Evaluate(new System.Collections.Generic.Dictionary<string, object>()), "formatted in en-GB, not nl-BE");
+
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(German);
+                var date = factory.CreateExpression("string(date('01/02/2024'), 'yyyy-MM-dd')");
+                Assert.AreEqual("2024-02-01", date.Evaluate(new System.Collections.Generic.Dictionary<string, object>()), "day first in German");
+
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+                Assert.AreEqual("2024-01-02", factory.CreateExpression("string(date('01/02/2024'), 'yyyy-MM-dd')").Evaluate(new System.Collections.Generic.Dictionary<string, object>()), "month first in English");
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = current;
+            }
+        }
     }
 }

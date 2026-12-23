@@ -49,7 +49,17 @@ namespace Scryber.Expressive
 
         internal ExpressiveOptions Options { get; }
 
-        public CultureInfo CurrentCulture { get; }
+        private readonly CultureInfo _fixedCulture;
+
+        /// <summary>
+        /// The culture for text conversions (formatting a number as text, reading a date). A context made without one
+        /// follows the current thread's culture when it is used, not when it was made - compiled expressions are cached
+        /// and shared, so a culture fixed at creation was used by every later render, whatever its culture.
+        /// </summary>
+        public CultureInfo CurrentCulture
+        {
+            get { return _fixedCulture ?? CultureInfo.CurrentCulture; }
+        }
 
         public CultureInfo DecimalCurrentCulture { get; }
 
@@ -91,8 +101,9 @@ namespace Scryber.Expressive
         /// <param name="options">The <see cref="ScryberOptions"/> to use when evaluating.</param>
         /// <param name="functions">All the standard functions</param>
         /// <param name="operators">All The standard Operators</param>
+        /// <remarks>The context follows the current thread's culture when it is used.</remarks>
         public ExpressionContext(ExpressiveOptions options, FunctionSet functions, OperatorSet operators)
-            : this(options, CultureInfo.CurrentCulture, CultureInfo.InvariantCulture, functions, operators)
+            : this(options, null, CultureInfo.InvariantCulture, functions, operators, true)
         {
         }
 
@@ -103,10 +114,16 @@ namespace Scryber.Expressive
         /// <param name="mainCurrentCulture">The <see cref="CultureInfo"/> for use in general parsing/conversions.</param>
         /// <param name="decimalCurrentCulture">The <see cref="CultureInfo"/> for use in decimal parsing/conversions.</param>
         public ExpressionContext(ExpressiveOptions options, CultureInfo mainCurrentCulture, CultureInfo decimalCurrentCulture, FunctionSet functions, OperatorSet operators)
+            : this(options, mainCurrentCulture ?? throw new ArgumentNullException(nameof(mainCurrentCulture)), decimalCurrentCulture, functions, operators, false)
+        {
+        }
+
+        //followsThread only keeps this signature apart from the public one - a null fixedCulture follows the thread
+        private ExpressionContext(ExpressiveOptions options, CultureInfo fixedCulture, CultureInfo decimalCurrentCulture, FunctionSet functions, OperatorSet operators, bool followsThread)
         {
             Options = options;
             
-            this.CurrentCulture = mainCurrentCulture ?? throw new ArgumentNullException(nameof(mainCurrentCulture));
+            this._fixedCulture = fixedCulture;
             // For now we will ignore any specific cultures but keeping it in a single place to simplify changing later if required.
             this.DecimalCurrentCulture = decimalCurrentCulture ?? throw new ArgumentNullException(nameof(decimalCurrentCulture));
 
