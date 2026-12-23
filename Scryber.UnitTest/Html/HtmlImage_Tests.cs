@@ -142,7 +142,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestMethod]
         public void ImageJpegLocalAbsoluteSource_Test()
         {
-            var path = GetLocalImagePath("Group.jpg");
+            var path = GetLocalImagePath("group.jpg");
             var html = @"<html xmlns='http://www.w3.org/1999/xhtml' >
 <body style='padding:20pt;' >
     <img src='" + path + @"' alt='Group' />
@@ -257,7 +257,7 @@ namespace Scryber.Core.UnitTests.Html
         public void ImageJpegLocalRelativeSource_Test()
         {
             var project = GetLocalProjectPath();
-            var path = "Content/HTML/Images/Group.jpg";
+            var path = "Content/HTML/Images/group.jpg";
             
             var html = @"<html xmlns='http://www.w3.org/1999/xhtml' >
 <body style='padding:20pt;' >
@@ -376,7 +376,7 @@ namespace Scryber.Core.UnitTests.Html
         public void ImageJpegLocalBaseSource_Test()
         {
             var project = GetLocalProjectPath();
-            var path = "Content/HTML/Images/Group.jpg";
+            var path = "Content/HTML/Images/group.jpg";
             
             var html = @"<html xmlns='http://www.w3.org/1999/xhtml' >
 <head>
@@ -466,7 +466,7 @@ namespace Scryber.Core.UnitTests.Html
         public void ImageSizeJpegNatural_Test()
         {
             var project = GetLocalProjectPath();
-            var path = "Content/HTML/Images/Group.jpg";
+            var path = "Content/HTML/Images/group.jpg";
 
             var html = @"<html xmlns='http://www.w3.org/1999/xhtml' >
 <head>
@@ -518,7 +518,7 @@ namespace Scryber.Core.UnitTests.Html
         public void ImageSizeJpegFixedWidth_Test()
         {
             var project = GetLocalProjectPath();
-            var path = "Content/HTML/Images/Group.jpg";
+            var path = "Content/HTML/Images/group.jpg";
             var width = new Unit(40, PageUnits.Points);
             var html = @"<html xmlns='http://www.w3.org/1999/xhtml' >
 <head>
@@ -569,7 +569,7 @@ namespace Scryber.Core.UnitTests.Html
         public void ImageSizeJpegFixedContainerWidth_Test()
         {
             var project = GetLocalProjectPath();
-            var path = "Content/HTML/Images/Group.jpg";
+            var path = "Content/HTML/Images/group.jpg";
             var width = new Unit(40, PageUnits.Points);
             var html = @"<html xmlns='http://www.w3.org/1999/xhtml' >
 <head>

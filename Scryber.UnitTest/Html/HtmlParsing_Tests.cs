@@ -561,7 +561,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestMethod()]
         public void BodyAsASection()
         {
-            var path = DocStreams.AssertGetTemplatePath("HTML/bodyheadfoot.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/BodyHeadFoot.html");
             
             using (var doc = Document.ParseDocument(path))
             {
@@ -1079,7 +1079,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestMethod()]
         public void BodyTemplating()
         {
-            var path = DocStreams.AssertGetTemplatePath("HTML/bodytemplating.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/BodyTemplating.html");
             
             dynamic[] all = new dynamic[100];
             int total = 0;
@@ -1128,7 +1128,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestMethod()]
         public void BodyTemplatingWithJson()
         {
-            var path = DocStreams.AssertGetTemplatePath("HTML/bodytemplating.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/BodyTemplating.html");
             StringBuilder content = new StringBuilder();
 
             
@@ -1208,7 +1208,7 @@ namespace Scryber.Core.UnitTests.Html
             };
 
             
-            var path = DocStreams.AssertGetTemplatePath("HTML/displaynone.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/DisplayNone.html");
             
             using (var doc = Document.ParseDocument(path))
             {
@@ -1235,7 +1235,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestMethod()]
         public void TopAndTailed()
         {
-            var path = DocStreams.AssertGetTemplatePath("HTML/topandtailed.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/TopAndTailed.html");
             using (var doc = Document.ParseDocument(path))
             {
                 doc.Params["title"] = "Title in code";
@@ -1261,7 +1261,7 @@ namespace Scryber.Core.UnitTests.Html
         [TestMethod()]
         public void TextDecoration()
         {
-            var path = DocStreams.AssertGetTemplatePath("HTML/textdecoration.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/TextDecoration.html");
             
             using (var doc = Document.ParseDocument(path))
             {

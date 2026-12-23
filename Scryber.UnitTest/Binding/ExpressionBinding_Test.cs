@@ -973,7 +973,7 @@ namespace Scryber.Core.UnitTests.Binding
             var content = File.ReadAllText(System.IO.Path.Combine(path, "CribSheet-Expressions.txt"));
             Assert.IsNotNull(content);
 
-            var style = File.ReadAllText(System.IO.Path.Combine(path, "Cribsheet-Expressions-CSS.txt"));
+            var style = File.ReadAllText(System.IO.Path.Combine(path, "CribSheet-Expressions-CSS.txt"));
             Assert.IsNotNull(style);
 
             var json = File.ReadAllText(System.IO.Path.Combine(path, "CribSheet-Expressions-JSON.txt"));

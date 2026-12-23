@@ -1124,7 +1124,7 @@ namespace Scryber.UnitLayouts
         [TestMethod]
         public void LaptopRGB_50k()
         {
-            var imagePath = DocStreams.AssertGetTemplatePath(ImagePath + "file_example_WEBP_50kb.webp");
+            var imagePath = DocStreams.AssertGetTemplatePath(ImagePath + "file_example_WEBP_50kB.webp");
 
             
             var doc = new Document();
@@ -1235,7 +1235,7 @@ namespace Scryber.UnitLayouts
         [TestMethod]
         public void LaptopRGB_500k()
         {
-            var imagePath = DocStreams.AssertGetTemplatePath(ImagePath + "file_example_WEBP_500kb.webp");
+            var imagePath = DocStreams.AssertGetTemplatePath(ImagePath + "file_example_WEBP_500kB.webp");
 
             
             var doc = new Document();

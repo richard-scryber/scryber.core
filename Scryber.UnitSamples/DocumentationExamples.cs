@@ -16,7 +16,7 @@ public class DocumentationExamples : SampleBase
     [TestMethod]
     public void QuickStartHello()
     {
-        var path = GetTemplatePath("Documentation", "hello.html");
+        var path = GetTemplatePath("Documentation", "Hello.html");
         using var doc = Document.ParseDocument(path);
         
         doc.Params["user"] = new
@@ -33,7 +33,7 @@ public class DocumentationExamples : SampleBase
     [TestMethod]
     public void QuickStartHello2()
     {
-        var path = GetTemplatePath("Documentation", "hello2.html");
+        var path = GetTemplatePath("Documentation", "Hello2.html");
         using var doc = Document.ParseDocument(path);
         
         //set the user to an instance (or JSON) value
@@ -52,7 +52,7 @@ public class DocumentationExamples : SampleBase
     [TestMethod]
     public void QuickStartHelloComplex()
     {
-        var path = GetTemplatePath("Documentation", "helloComplex.html");
+        var path = GetTemplatePath("Documentation", "HelloComplex.html");
         using var doc = Document.ParseDocument(path);
 
         

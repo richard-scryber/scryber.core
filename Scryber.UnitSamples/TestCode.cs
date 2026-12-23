@@ -225,7 +225,7 @@ public class TestCode : SampleBase
     public void Expressions_JustIndex_CribSheet()
     {
         
-        var path = GetTemplatePath("ExpressionsCribSheet", "expressions_justindex.html", true);
+        var path = GetTemplatePath("ExpressionsCribSheet", "expressions_justIndex.html", true);
 
         var doc = Document.ParseDocument(path);
         var datapath = GetTemplatePath("ExpressionsCribSheet", "expressions.json", true);

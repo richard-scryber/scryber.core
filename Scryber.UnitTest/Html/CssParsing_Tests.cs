@@ -493,7 +493,7 @@ body.grey div.reverse{
         {
             //This is a minimised version of the styles above
 
-            var path = DocStreams.AssertGetTemplatePath("HTML/CSS/include.min.css");
+            var path = DocStreams.AssertGetTemplatePath("HTML/CSS/Include.min.css");
             var css = System.IO.File.ReadAllText(path);
 
             var cssparser = new Scryber.Styles.Parsing.CSSStyleParser(css, null);

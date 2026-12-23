@@ -84,7 +84,7 @@ namespace Scryber.Core.UnitTests.Imaging
             var doc = new Document();
             var page = new Page();
             var factory = new Scryber.Imaging.ImageFactoryJpeg();
-            var path = DocStreams.AssertGetTemplatePath("HTML/Images/Group.jpg");
+            var path = DocStreams.AssertGetTemplatePath("HTML/Images/group.jpg");
 
             var data = factory.LoadImageData(doc, page, path) as ImageRasterData;
             doc.RemoteRequests.EnsureRequestsFullfilled();
@@ -158,7 +158,7 @@ namespace Scryber.Core.UnitTests.Imaging
             var doc = new Document();
             var page = new Page();
             var factory = new Scryber.Imaging.ImageFactoryJpeg();
-            var path = DocStreams.AssertGetTemplatePath("HTML/Images/Group.jpg");
+            var path = DocStreams.AssertGetTemplatePath("HTML/Images/group.jpg");
 
             if (!IO.File.Exists(path))
                 throw new IO.FileNotFoundException(path);
@@ -1103,7 +1103,7 @@ namespace Scryber.Core.UnitTests.Imaging
             var resolutionY = 72;
             var bitsPerPixel = 24; //8 x 3
 
-            var path = DocStreams.AssertGetTemplatePath("HTML/Images/Superwide.jpeg");
+            var path = DocStreams.AssertGetTemplatePath("HTML/Images/SuperWide.jpeg");
             
             
 

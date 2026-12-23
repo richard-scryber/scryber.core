@@ -111,7 +111,7 @@ namespace Scryber.UnitSamples
                 //Define the title style that matches onto the '.title' style class.
                 var titleStyle = new StyleDefn(".title");
                 
-                titleStyle.Background.ImageSource = "../../../Images/Landscape.jpg";
+                titleStyle.Background.ImageSource = "../../../Images/landscape.jpg";
                 titleStyle.Background.PatternRepeat = PatternRepeat.Fill;
                 titleStyle.Position.VAlign = VerticalAlignment.Middle;
                 titleStyle.Position.HAlign = HorizontalAlignment.Center;
