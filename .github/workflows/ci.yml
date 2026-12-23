@@ -1,0 +1,92 @@
+name: CI
+
+# Builds the solution in Release (the configuration that ships - it caches compiled expressions, Debug does not),
+# runs the unit, layout and sample tests, and packs Scryber.Core and Scryber.Core.Mvc.
+# Nothing is published from here.
+
+on:
+  push:
+    branches: [ master, 'release/**', 'feature/**', 'fix/**' ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest, windows-latest, macos-latest ]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore Scryber.Core.sln
+
+      - name: Build
+        run: dotnet build Scryber.Core.sln --configuration Release --no-restore
+
+      - name: Unit tests
+        run: dotnet test --project Scryber.UnitTest/Scryber.UnitTests.csproj --configuration Release --no-build --report-trx --results-directory TestResults/UnitTest
+
+      - name: Layout tests
+        if: ${{ !cancelled() }}
+        run: dotnet test --project Scryber.UnitLayouts/Scryber.UnitLayouts.csproj --configuration Release --no-build --report-trx --results-directory TestResults/UnitLayouts
+
+      - name: Sample tests
+        if: ${{ !cancelled() }}
+        run: dotnet test --project Scryber.UnitSamples/Scryber.UnitSamples.csproj --configuration Release --no-build --report-trx --results-directory TestResults/UnitSamples
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: TestResults/**/*.trx
+          if-no-files-found: ignore
+
+  pack:
+    name: Pack
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Pack Scryber.Core
+        run: dotnet pack Scryber.Components/Scryber.Components.csproj --configuration Release --output nupkg
+
+      # Mvc builds against the published Scryber.Core package, so at release it is packed once that version is listed
+      - name: Pack Scryber.Core.Mvc
+        run: dotnet pack Scryber.Components.Mvc/Scryber.Components.Mvc.csproj --configuration Release --output nupkg
+
+      # NuGet refuses a package whose release notes are over 35,000 characters
+      - name: Check the release notes length
+        run: |
+          for pkg in nupkg/*.nupkg; do
+            length=$(unzip -p "$pkg" '*.nuspec' | python3 -c "import sys, re, html; m = re.search(r'<releaseNotes>(.*?)</releaseNotes>', sys.stdin.read(), re.S); print(len(html.unescape(m.group(1))) if m else 0)")
+            echo "$(basename "$pkg"): $length characters of release notes"
+            if [ "$length" -gt 35000 ]; then echo "::error file=$pkg::The release notes are $length characters - NuGet's limit is 35,000"; exit 1; fi
+          done
+
+      - name: Upload packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: nupkg/*.nupkg
