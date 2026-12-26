@@ -65,6 +65,9 @@ namespace Scryber.Core.UnitTests.OpenType
                       "</html>";
             
             
+            if (null == Scryber.Drawing.FontFactory.GetFontDefinition("Arial", Scryber.Drawing.FontStyle.Regular, 400, false))
+                Assert.Inconclusive("Arial is not installed on this machine - the test needs it to build a composite font");
+
             using var doc = Document.ParseDocument(new StringReader(src));
             
             using var output = DocStreams.GetOutputStream("FontCodeRanges_Without_UnicodeEntities.pdf");
@@ -112,6 +115,9 @@ namespace Scryber.Core.UnitTests.OpenType
                       "</body>\n" +
                       "</html>";
             
+            if (null == Scryber.Drawing.FontFactory.GetFontDefinition("Arial", Scryber.Drawing.FontStyle.Regular, 400, false))
+                Assert.Inconclusive("Arial is not installed on this machine - the test needs it to build a composite font");
+
             using var doc = Document.ParseDocument(new StringReader(src));
             
             using var output = DocStreams.GetOutputStream("FontCodeRanges_WITH_UnicodeEntities.pdf");

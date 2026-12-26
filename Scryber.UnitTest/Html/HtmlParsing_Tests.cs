@@ -185,6 +185,16 @@ namespace Scryber.Core.UnitTests.Html
         }
 
 
+        private static bool HasAnySystemFont(params string[] families)
+        {
+            foreach (var family in families)
+            {
+                if (null != FontFactory.GetFontDefinition(family, Scryber.Drawing.FontStyle.Regular, 400, false))
+                    return true;
+            }
+            return false;
+        }
+
         [TestMethod()]
         public void LoadHtmlFromSource()
         {
@@ -205,6 +215,8 @@ namespace Scryber.Core.UnitTests.Html
                 //must be embedded - a true type font without its font program is drawn as another font
                 var all = System.Text.Encoding.Latin1.GetString(data);
                 var descriptors = Regex.Matches(all, @"/Type\s*/FontDescriptor[^>]*>>");
+                if (descriptors.Count == 0 && !HasAnySystemFont("Gill Sans", "Gill Sans MT", "Calibri", "Trebuchet MS", "Segoe UI", "Tahoma", "Geneva", "Verdana"))
+                    Assert.Inconclusive("None of the system fonts in the template are installed on this machine, so only the standard fonts are used");
                 Assert.IsTrue(descriptors.Count > 0, "No font descriptors");
                 foreach (Match m in descriptors)
                     Assert.IsTrue(m.Value.Contains("/FontFile2"), "Font not embedded: " + m.Value);

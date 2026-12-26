@@ -12,7 +12,7 @@ namespace Scryber.UnitLayouts
 	public class WhitespaceHandling_Tests
 	{
 
-        public const string WhitespaceSamplePath = "../../../Content/Whitespace/";
+        public const string WhitespaceSamplePath = "../../../Content/WhiteSpace/";
 
         public static string LoadLayoutSample(string fileName)
         {

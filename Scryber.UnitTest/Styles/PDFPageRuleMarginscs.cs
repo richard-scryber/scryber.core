@@ -36,7 +36,7 @@ namespace Scryber.Core.UnitTests.Styles
         [TestMethod()]
         public void PageRule_Margins_Direct()
         {
-            var path = DocStreams.AssertGetTemplatePath("Html/PageMargins_Direct.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/PageMargins_Direct.html");
             // Parse the HTML document from string using StringReader
             using (Document doc = Document.ParseDocument(path))
             {
@@ -69,7 +69,7 @@ namespace Scryber.Core.UnitTests.Styles
         [TestMethod()]
         public void PageRule_Margins_Direct_Continuation()
         {
-            var path = DocStreams.AssertGetTemplatePath("Html/PageMargins_Direct_Continuation.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/PageMargins_Direct_Continuation.html");
             // Parse the HTML document from string using StringReader
             using (Document doc = Document.ParseDocument(path))
             {
@@ -111,7 +111,7 @@ namespace Scryber.Core.UnitTests.Styles
         [TestMethod()]
         public void PageRule_Margins_Direct_LeftAndRight()
         {
-            var path = DocStreams.AssertGetTemplatePath("Html/PageMargins_Direct_LeftAndRight.html");
+            var path = DocStreams.AssertGetTemplatePath("HTML/PageMargins_Direct_LeftAndRight.html");
             // Parse the HTML document from string using StringReader
             using (Document doc = Document.ParseDocument(path))
             {

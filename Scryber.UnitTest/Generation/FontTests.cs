@@ -183,7 +183,7 @@ that will flow across multiple lines and show the expected default leading for t
             var sans = doc.SharedResources.GetResource(PDFResource.FontDefnResourceType, "Arial") as PDFFontResource;
             
             if (null == sans) //Arial might not be present and if not then should fall back to the sans-serif
-                sans = doc.SharedResources.GetResource(PDFResource.FontDefnResourceType, "Sans-Serif") as PDFFontResource;
+                sans = doc.SharedResources.GetResource(PDFResource.FontDefnResourceType, "sans-serif") as PDFFontResource;
 
             var serif = doc.SharedResources.GetResource(PDFResource.FontDefnResourceType, "serif") as PDFFontResource;
 

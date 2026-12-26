@@ -146,6 +146,8 @@ namespace Scryber.Core.UnitTests.Styles
             string path = @"..\Images\MyImage.png";
             char separator = System.IO.Path.DirectorySeparatorChar;
             string root = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            if (string.IsNullOrEmpty(root)) //a build server can have no documents folder - any absolute root will do
+                root = System.IO.Path.GetTempPath().TrimEnd(separator);
             string expected = System.IO.Path.Combine(root, "Images", "MyImage.png");
             string src = System.IO.Path.Combine(root, "PDFs", "MyStyles.pdfx");
 

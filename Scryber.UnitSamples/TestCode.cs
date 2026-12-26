@@ -195,10 +195,10 @@ public class TestCode : SampleBase
     </ul>
 </div>";
         
-        var path = GetTemplatePath("ExpressionsCribSheet", "expressions.html", true);
+        var path = GetTemplatePath("ExpressionsCribsheet", "expressions.html", true);
 
         var doc = Document.ParseDocument(path);
-        var datapath = GetTemplatePath("ExpressionsCribSheet", "expressions.json", true);
+        var datapath = GetTemplatePath("ExpressionsCribsheet", "expressions.json", true);
         var dataContent = System.IO.File.ReadAllText(datapath);
         var data = System.Text.Json.JsonDocument.Parse(dataContent);
         var _layouts = new Dictionary<string, string>();
@@ -209,7 +209,7 @@ public class TestCode : SampleBase
         
         
         
-        datapath = GetTemplatePath("ExpressionsCribSheet", "model.json", true);
+        datapath = GetTemplatePath("ExpressionsCribsheet", "model.json", true);
         dataContent = System.IO.File.ReadAllText(datapath);
         data = System.Text.Json.JsonDocument.Parse(dataContent);
         doc.Params["model"] = data.RootElement;
@@ -225,10 +225,10 @@ public class TestCode : SampleBase
     public void Expressions_JustIndex_CribSheet()
     {
         
-        var path = GetTemplatePath("ExpressionsCribSheet", "expressions_justIndex.html", true);
+        var path = GetTemplatePath("ExpressionsCribsheet", "expressions_justIndex.html", true);
 
         var doc = Document.ParseDocument(path);
-        var datapath = GetTemplatePath("ExpressionsCribSheet", "expressions.json", true);
+        var datapath = GetTemplatePath("ExpressionsCribsheet", "expressions.json", true);
         var dataContent = System.IO.File.ReadAllText(datapath);
         var data = System.Text.Json.JsonDocument.Parse(dataContent);
         
@@ -236,7 +236,7 @@ public class TestCode : SampleBase
         
         
         
-        datapath = GetTemplatePath("ExpressionsCribSheet", "model.json", true);
+        datapath = GetTemplatePath("ExpressionsCribsheet", "model.json", true);
         dataContent = System.IO.File.ReadAllText(datapath);
         data = System.Text.Json.JsonDocument.Parse(dataContent);
         doc.Params["model"] = data.RootElement;

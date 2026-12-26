@@ -88,7 +88,7 @@ public class CatalogPdfPartRow {
         new CatalogPdfAssemblySection {
             AnchorId = "asm-main",
             Title = "EDB-456789 - Main Hydraulic Assembly",
-            ImageFilePath = "../images/assembly.jpg",
+            ImageFilePath = "../Images/assembly.jpg",
             Parts = [
                 new() { Balloon = "1",  PartNumber = "HYD-001", Description = "Hydraulic Cylinder - 3\" Bore",     Quantity = "2",  Weight = "12.50 kg", Price = "450.00" },
                 new() { Balloon = "2",  PartNumber = "HYD-002", Description = "Pressure Relief Valve",             Quantity = "1",  Weight = "0.80 kg",  Price = "125.50" },
